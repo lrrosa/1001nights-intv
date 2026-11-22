@@ -177,6 +177,12 @@ def check(path, num):
                 continue
             if t in (T.T_EMPTY,) and w.ty(R + 1, C) == T.T_WALL:
                 problems.append("empty tile above a wall at %s (put a floor there)" % where((R, C)))
+    # a gate needs a wall or floor above it: through an empty tile a running
+    # jump from the row above sails over the bars and falls past the gate
+    for (R, C), gid in w.gates.items():
+        if gid not in w.exit_ids and w.ty(R - 1, C) == T.T_EMPTY:
+            problems.append("gate %X at %s can be jumped over from above (put a wall there)"
+                            % (gid, where((R, C))))
     # ---- gate iteration
     opened = []
     while True:
