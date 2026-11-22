@@ -1,0 +1,5 @@
+# Keep LF line endings (build.sh runs under sh; sources were written with LF)
+* text=auto eol=lf
+*.bin binary
+*.rom binary
+*.png binary

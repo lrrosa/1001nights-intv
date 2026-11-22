@@ -1,0 +1,10 @@
+# Build output: ROM, listings, previews, emulator test runs.
+# Rebuild with: sh build.sh  (assets: python tools/sprites.py, gfx_bg.py, levels.py)
+build/
+
+# Python caches
+__pycache__/
+*.pyc
+
+# Windows shortcuts (machine-specific)
+*.lnk

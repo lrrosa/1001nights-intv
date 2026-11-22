@@ -1,0 +1,133 @@
+r 1500000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 600000
+r 14400
+vs
+e {LEVEL} 0
+e {GSTMR} 0
+e {GSTATE} 2
+r 76800
+r 0
+e {DBG_IN} 10
+r 4800
+e {DBG_IN} 0
+r 38400
+vs
+e {LEVEL} 1
+e {GSTMR} 0
+e {GSTATE} 2
+r 76800
+r 0
+e {DBG_IN} 10
+r 4800
+e {DBG_IN} 0
+r 38400
+vs
+e {LEVEL} 2
+e {GSTMR} 0
+e {GSTATE} 2
+r 76800
+vs
+e {DBG_IN} 10
+r 4800
+e {DBG_IN} 0
+r 38400
+vs
+e {LEVEL} 3
+e {GSTMR} 0
+e {GSTATE} 2
+r 76800
+r 0
+e {DBG_IN} 10
+r 4800
+e {DBG_IN} 0
+r 38400
+vs
+e {LEVEL} 4
+e {GSTMR} 0
+e {GSTATE} 2
+r 76800
+r 0
+e {DBG_IN} 10
+r 4800
+e {DBG_IN} 0
+r 38400
+vs
+e {LEVEL} 5
+e {GSTMR} 0
+e {GSTATE} 2
+r 76800
+r 0
+e {DBG_IN} 10
+r 4800
+e {DBG_IN} 0
+r 38400
+vs
+e {LEVEL} 6
+e {GSTMR} 0
+e {GSTATE} 2
+r 76800
+r 0
+e {DBG_IN} 10
+r 4800
+e {DBG_IN} 0
+r 38400
+vs
+e {LEVEL} 7
+e {GSTMR} 0
+e {GSTATE} 2
+r 76800
+r 0
+e {DBG_IN} 10
+r 4800
+e {DBG_IN} 0
+r 38400
+vs
+e {LEVEL} 8
+e {GSTMR} 0
+e {GSTATE} 2
+r 76800
+r 0
+e {DBG_IN} 10
+r 4800
+e {DBG_IN} 0
+r 38400
+vs
+e {LEVEL} 9
+e {GSTMR} 0
+e {GSTATE} 2
+r 76800
+r 0
+e {DBG_IN} 10
+r 4800
+e {DBG_IN} 0
+r 38400
+vs
+e {LEVEL} A
+e {GSTMR} 0
+e {GSTATE} 2
+r 76800
+vs
+e {DBG_IN} 10
+r 4800
+e {DBG_IN} 0
+r 38400
+vs

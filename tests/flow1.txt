@@ -1,0 +1,66 @@
+r 1500000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 600000
+e {DBG_IN} 1
+r 28800
+e {DBG_IN} 0
+r 4800
+e {DBG_IN} 0
+r 144000
+vs
+e {DBG_IN} 20
+r 4800
+e {DBG_IN} 0
+r 19200
+vs
+e {GATEST} A0
+e {HASSWORD} 1
+e {PL16} 96
+r 4800
+e {DBG_IN} 1
+r 19200
+e {DBG_IN} 0
+r 4800
+e {DBG_IN} 0
+r 9600
+e {GU8+14} 0
+e {PL16} 98
+r 38400
+vs
+m {PL8} 16
+m {PL16} 3
+m {GATEST} 1
+m {ROOMT} 30
+e {DBG_IN} 4
+r 9600
+e {DBG_IN} 0
+r 19200
+m {PL8} 16
+m {PL16} 3
+m {GSTATE} 1
+vs
+r 96000
+vs
+e {DBG_IN} 20
+r 4800
+e {DBG_IN} 0
+r 48000
+vs

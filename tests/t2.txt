@@ -1,0 +1,26 @@
+r 1500000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 2000000
+m {PEND} 18
+m {PL8} 10
+m {PL16} 3
+m {PENDF} 2
+m {GSTATE} 2
+m 0 18
+m 2C8 20
+m {ROOMT} 30
+vs

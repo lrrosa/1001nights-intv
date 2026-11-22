@@ -1,0 +1,72 @@
+r 1500000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 600000
+r 9600
+e {PL16+1} 1C
+e {CUR16+1} 1C
+e {PL8+5} 0
+e {CUR8+5} 0
+e {PL16} 54
+e {CUR16} 54
+r 9600
+vs
+e {PL16} 5A
+e {CUR16} 5A
+r 9600
+vs
+e {PL16} 60
+e {CUR16} 60
+r 9600
+vs
+e {PL16} 64
+e {CUR16} 64
+r 9600
+vs
+e {PL16} 68
+e {CUR16} 68
+r 9600
+vs
+e {PL16} 6C
+e {CUR16} 6C
+r 9600
+vs
+e {PL16} 70
+e {CUR16} 70
+r 9600
+vs
+e {PL16} 76
+e {CUR16} 76
+r 9600
+vs
+e {PL8+1} 1
+e {CUR8+1} 1
+e {PL16} 5A
+e {CUR16} 5A
+r 9600
+vs
+e {PL16} 64
+e {CUR16} 64
+r 9600
+vs
+e {PL16} 6C
+e {CUR16} 6C
+r 9600
+vs

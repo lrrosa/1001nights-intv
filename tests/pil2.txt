@@ -1,0 +1,32 @@
+r 1500000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 600000
+r 9600
+e {PL16+1} 1C
+e {CUR16+1} 1C
+e {PL8+5} 0
+e {CUR8+5} 0
+e {PL16} 6C
+e {CUR16} 6C
+r 9600
+m 0 18
+m {PL8} 8
+m {PL16} 2

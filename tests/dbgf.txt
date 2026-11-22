@@ -1,0 +1,53 @@
+r 1500000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 600000
+e {LEVEL} 0
+e {GSTMR} 0
+e {GSTATE} 2
+r 76800
+e {DBG_IN} 10
+r 4800
+e {DBG_IN} 0
+r 28800
+e {CUR16} 78
+e {PL16} 78
+r 4800
+e {DBG_IN} 1
+r 76800
+e {DBG_IN} 11
+r 9600
+e {DBG_IN} 1
+r 4800
+e {DBG_IN} 0
+r 48000
+vs
+m {PL8} 16
+m {GU8} 16
+m {PL16} 3
+m {PEND} 24
+m {PENDF} 1
+m 0 18
+m 3800 40
+r 48000
+vs
+m {PL8} 16
+m 0 18
+m 3800 40

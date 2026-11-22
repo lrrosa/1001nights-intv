@@ -1,0 +1,62 @@
+r 1500000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 600000
+e {DBG_IN} 1
+r 15000
+m {PL8} 6
+m {PL16} 3
+m {FRAMECNT} 2
+r 15000
+m {PL8} 6
+m {PL16} 3
+m {FRAMECNT} 2
+r 15000
+m {PL8} 6
+m {PL16} 3
+m {FRAMECNT} 2
+r 15000
+m {PL8} 6
+m {PL16} 3
+m {FRAMECNT} 2
+r 15000
+m {PL8} 6
+m {PL16} 3
+m {FRAMECNT} 2
+r 15000
+m {PL8} 6
+m {PL16} 3
+m {FRAMECNT} 2
+r 15000
+m {PL8} 6
+m {PL16} 3
+m {FRAMECNT} 2
+r 15000
+m {PL8} 6
+m {PL16} 3
+m {FRAMECNT} 2
+r 15000
+m {PL8} 6
+m {PL16} 3
+m {FRAMECNT} 2
+r 15000
+m {PL8} 6
+m {PL16} 3
+m {FRAMECNT} 2

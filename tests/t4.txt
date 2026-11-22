@@ -1,0 +1,42 @@
+r 1500000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 600000
+vs
+e {DBG_IN} 1
+r 120000
+vs
+r 120000
+vs
+r 120000
+vs
+r 120000
+vs
+r 120000
+vs
+r 120000
+vs
+r 120000
+vs
+r 120000
+vs
+e {DBG_IN} 0
+r 300000
+vs

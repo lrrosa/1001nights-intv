@@ -1,0 +1,673 @@
+;; ======================================================================== ;;
+;;  PLAYER.ASM -- player reset, controls and sequence events                ;;
+;; ======================================================================== ;;
+
+;; PLAYER_RESET -- TMP16 = start index | dir << 8.  Writes the saved struct.
+PLAYER_RESET: PROC
+        PSHR    R5
+        MVI     TMP16, R0
+        ANDI    #$FF, R0
+        CALL    IDX2RC
+        MVO     R2, PL8 + O_ROW
+        MOVR    R3, R0
+        SLL     R0, 2
+        SLL     R0, 2
+        ADDI    #8, R0
+        MVO     R0, PL16 + O_X
+        CALL    FLOORY
+        MVO     R0, PL16 + O_Y
+        MVI     TMP16, R0
+        SWAP    R0
+        ANDI    #1, R0
+        MVO     R0, PL8 + O_DIR
+        MVII    #SEQ_STAND, R0
+        MVO     R0, PL16 + O_SEQ
+        CLRR    R0
+        MVO     R0, PL8 + O_ACT
+        MVO     R0, PL8 + O_VX
+        MVO     R0, PL8 + O_VY
+        MVO     R0, PL8 + O_KIND
+        MVO     R0, PL8 + O_TMR
+        MVO     R0, PL8 + O_FLG
+        MVI     PL8 + O_MAXHP, R0
+        MVO     R0, PL8 + O_HP
+        MVII    #1, R0
+        MVO     R0, PL8 + O_ON
+        MVII    #$FF, R0
+        MVO     R0, PL8 + O_LASTFR
+        PULR    R7
+        ENDP
+
+;; GETFB -- R0 = forward held (non-zero), R1 = back held
+GETFB:  PROC
+        MVI     IN_HELD, R2
+        MOVR    R2, R0
+        MOVR    R2, R1
+        MVI     CUR_DIR, R2
+        TSTR    R2
+        BNEQ    @@l
+        ANDI    #K_RIGHT, R0
+        ANDI    #K_LEFT, R1
+        JR      R5
+@@l:    ANDI    #K_LEFT, R0
+        ANDI    #K_RIGHT, R1
+        JR      R5
+        ENDP
+
+;; ------------------------------------------------------------------------ ;;
+;;  PLAYER_CONTROL -- decide the next sequence from the input               ;;
+;; ------------------------------------------------------------------------ ;;
+PLAYER_CONTROL: PROC
+        PSHR    R5
+        MVI     CUR_ACT, R0
+        ANDI    #15, R0
+        ADDI    #@@jt, R0
+        MOVR    R0, R1
+        MVI@    R1, R7
+@@jt:   DECLE   PC_STAND, PC_RUN, PC_RUN, PC_NONE
+        DECLE   PC_CROUCH, PC_HANG, PC_NONE, PC_NONE
+        DECLE   PC_FIGHT, PC_NONE, PC_NONE, PC_NONE
+        DECLE   PC_NONE, PC_NONE, PC_NONE, PC_NONE
+        ENDP
+
+PC_NONE: PROC
+        PULR    R7
+        ENDP
+
+;; ---- standing ----
+PC_STAND: PROC
+        CALL    FIGHT_CHECK
+        TSTR    R0
+        BEQ     @@nf
+        PULR    R7
+@@nf:   CALL    GETFB
+        MVO     R0, TMP8+6          ; forward
+        MVO     R1, TMP8+7          ; back
+        MVI     IN_HELD, R2
+        MOVR    R2, R0
+        ANDI    #K_JUMP, R0
+        BEQ     @@nj
+        MVI     TMP8+6, R0
+        TSTR    R0
+        BNEQ    @@sjump
+        MVI     TMP8+7, R0
+        TSTR    R0
+        BNEQ    @@turn
+        B       @@jup
+@@nj:   MOVR    R2, R0
+        ANDI    #K_UP, R0
+        BEQ     @@nu
+        CALL    AT_EXIT
+        TSTR    R0
+        BEQ     @@jup
+        MVII    #SEQ_EXIT, R0
+        B       @@set
+@@nu:   MOVR    R2, R0
+        ANDI    #K_DOWN, R0
+        BEQ     @@nd
+        CALL    PC_DOWN
+        PULR    R7
+@@nd:   MVI     TMP8+6, R0
+        TSTR    R0
+        BNEQ    @@fwd
+        MVI     TMP8+7, R0
+        TSTR    R0
+        BNEQ    @@turn
+        MVI     IN_HELD, R0
+        ANDI    #K_ACTION, R0
+        BEQ     @@x
+        CALL    TRY_TAKE
+        PULR    R7
+@@fwd:  MVI     IN_HELD, R0
+        ANDI    #K_ACTION, R0
+        BEQ     @@run
+        MVII    #SEQ_CSTEP, R0
+        B       @@set
+@@run:  MVII    #SEQ_RUNSTART, R0
+        B       @@set
+@@turn: MVII    #SEQ_TURN, R0
+        B       @@set
+@@sjump: MVII   #SEQ_SJUMP, R0
+        B       @@set
+@@jup:  MVII    #SEQ_JUMPUP, R0
+@@set:  MVO     R0, CUR_SEQ
+@@x:    PULR    R7
+        ENDP
+
+;; ---- running ----
+PC_RUN: PROC
+        CALL    FIGHT_CHECK
+        TSTR    R0
+        BEQ     @@nf
+        PULR    R7
+@@nf:   CALL    GETFB
+        MVI     IN_HELD, R2
+        MOVR    R2, R3
+        ANDI    #K_JUMP + K_UP, R3
+        BEQ     @@nj
+        MVII    #SEQ_RJUMP, R0
+        B       @@set
+@@nj:   TSTR    R1
+        BEQ     @@nb
+        MVII    #SEQ_RUNTURN, R0
+        B       @@set
+@@nb:   TSTR    R0
+        BEQ     @@stop
+        ANDI    #K_DOWN, R2
+        BEQ     @@x
+@@stop: MVII    #SEQ_RUNSTOP, R0
+@@set:  MVO     R0, CUR_SEQ
+@@x:    PULR    R7
+        ENDP
+
+;; ---- crouching ----
+PC_CROUCH: PROC
+        MVI     IN_HELD, R0
+        ANDI    #K_DOWN, R0
+        BNEQ    @@x
+        MVII    #SEQ_STANDUP, R0
+        MVO     R0, CUR_SEQ
+@@x:    PULR    R7
+        ENDP
+
+;; ---- hanging from a ledge ----
+PC_HANG: PROC
+        MVI     IN_HELD, R2
+        MOVR    R2, R0
+        ANDI    #K_UP + K_JUMP, R0
+        BEQ     @@nu
+        ; climb, unless a closed gate stands on the ledge
+        MVI     CUR_X, R0
+        CALL    XCOL
+        CALL    DIRSIGN
+        ADDR    R0, R3
+        MVI     CUR_ROW, R2
+        DECR    R2
+        CALL    GATE_CLOSED_AT
+        BNEQ    @@x
+        MVII    #SEQ_CLIMBUP, R0
+        MVO     R0, CUR_SEQ
+        PULR    R7
+@@nu:   ANDI    #K_DOWN, R2
+        BEQ     @@x
+        CALL    DIRSIGN             ; let go: move away from the wall
+        NEGR    R0
+        SLL     R0, 1
+        ADD     CUR_X, R0
+        MVO     R0, CUR_X
+        CLRR    R0
+        MVO     R0, CUR_VX
+        CALL    START_FALL
+@@x:    PULR    R7
+        ENDP
+
+;; ---- en garde ----
+PC_FIGHT: PROC
+        CALL    FOE_STATE           ; R0 = 0 none, 1 present; R1 = dx to foe
+        TSTR    R0
+        BNEQ    @@foe
+        MVII    #SEQ_SHEATHE, R0
+        B       @@set
+@@foe:  ; face the foe
+        MVI     CUR_DIR, R2
+        TSTR    R1
+        BMI     @@fl
+        TSTR    R2                  ; foe on the right: must face right
+        BEQ     @@faced
+        B       @@turn
+@@fl:   TSTR    R2
+        BNEQ    @@faced
+@@turn: MVII    #SEQ_GTURN, R0
+        B       @@set
+@@faced:
+        MOVR    R1, R3              ; |dx|
+        TSTR    R3
+        BPL     @@ab
+        NEGR    R3
+@@ab:   MVI     IN_NEW, R0
+        ANDI    #K_ACTION + K_JUMP, R0
+        BEQ     @@ns
+        MVII    #SEQ_STRIKE, R0
+        B       @@set
+@@ns:   MVI     IN_HELD, R2
+        MOVR    R2, R0
+        ANDI    #K_UP, R0
+        BEQ     @@np
+        MVII    #SEQ_PARRY, R0
+        B       @@set
+@@np:   MOVR    R2, R0
+        ANDI    #K_DOWN, R0
+        BEQ     @@nd
+        MVII    #SEQ_SHEATHE, R0
+        B       @@set
+@@nd:   PSHR    R3
+        CALL    GETFB
+        PULR    R3
+        TSTR    R0
+        BEQ     @@nadv
+        CMPI    #14, R3             ; don't walk into the foe
+        BLT     @@x
+        MVII    #SEQ_ADV, R0
+        B       @@set
+@@nadv: TSTR    R1
+        BEQ     @@x
+        MVII    #SEQ_RET, R0
+@@set:  MVO     R0, CUR_SEQ
+@@x:    PULR    R7
+        ENDP
+
+;; FOE_STATE -- is the other character a live foe in this row?
+;;   R0 = 1 yes / 0 no, R1 = other.x - x
+FOE_STATE: PROC
+        PSHR    R5
+        CALL    OTHER8
+        MOVR    R0, R4
+        CALL    OTHER16
+        MOVR    R0, R2
+        MOVR    R4, R1
+        ADDI    #O_ON, R1
+        MVI@    R1, R0
+        TSTR    R0
+        BEQ     @@no
+        MOVR    R4, R1
+        ADDI    #O_ACT, R1
+        MVI@    R1, R0
+        CMPI    #A_DEAD, R0
+        BEQ     @@no
+        CMPI    #A_FALL, R0
+        BEQ     @@no
+        MOVR    R4, R1
+        ADDI    #O_ROW, R1
+        MVI@    R1, R0
+        CMP     CUR_ROW, R0
+        BNEQ    @@no
+        MVI@    R2, R1              ; other x
+        SUB     CUR_X, R1
+        MOVR    R1, R0
+        TSTR    R0
+        BPL     @@p
+        NEGR    R0
+@@p:    CMPI    #90, R0
+        BGE     @@no
+        MVII    #1, R0
+        PULR    R7
+@@no:   CLRR    R0
+        PULR    R7
+        ENDP
+
+;; FIGHT_CHECK -- standing/running player meets a guard: draw the sword.
+;;   R0 != 0 if the draw sequence started.
+FIGHT_CHECK: PROC
+        PSHR    R5
+        MVI     HASSWORD, R0
+        TSTR    R0
+        BEQ     @@no
+        CALL    FOE_STATE
+        TSTR    R0
+        BEQ     @@no
+        MOVR    R1, R0
+        TSTR    R0
+        BPL     @@p
+        NEGR    R0
+@@p:    CMPI    #64, R0
+        BGE     @@no
+        ; face the foe
+        CLRR    R0
+        TSTR    R1
+        BPL     @@r
+        MVII    #1, R0
+@@r:    MVO     R0, CUR_DIR
+        MVII    #SEQ_DRAW, R0
+        MVO     R0, CUR_SEQ
+        MVII    #1, R0
+        PULR    R7
+@@no:   CLRR    R0
+        PULR    R7
+        ENDP
+
+;; AT_EXIT -- R0 != 0 when standing in front of an open exit door
+AT_EXIT: PROC
+        PSHR    R5
+        MVI     CUR_X, R0
+        CALL    XCOL
+        MVI     CUR_ROW, R2
+        CMPI    #10, R3
+        BC      @@no
+        CALL    RC2IDX
+        ADDI    #ROOMT, R0
+        MOVR    R0, R1
+        MVI@    R1, R0
+        MOVR    R0, R1
+        ANDI    #15, R1
+        CMPI    #T_EXIT, R1
+        BNEQ    @@no
+        SLR     R0, 2
+        SLR     R0, 2
+        ANDI    #15, R0
+        ADDI    #GATEST, R0
+        MOVR    R0, R1
+        MVI@    R1, R0
+        ANDI    #G_POSMASK, R0
+        BNEQ    @@no
+        ; centre on the doorway
+        MOVR    R3, R0
+        SLL     R0, 2
+        SLL     R0, 2
+        ADDI    #8, R0
+        MVO     R0, CUR_X
+        MVII    #1, R0
+        PULR    R7
+@@no:   CLRR    R0
+        PULR    R7
+        ENDP
+
+;; TRY_TAKE -- drink the potion / take the sword under the player
+TRY_TAKE: PROC
+        PSHR    R5
+        CALL    FLOOR_UNDER
+        CMPI    #T_POTION, R0
+        BNEQ    @@n1
+        MVII    #SEQ_DRINK, R0
+        MVO     R0, CUR_SEQ
+        PULR    R7
+@@n1:   CMPI    #T_SWORD, R0
+        BNEQ    @@x
+        MVII    #SEQ_PICKUP, R0
+        MVO     R0, CUR_SEQ
+@@x:    PULR    R7
+        ENDP
+
+;; PC_DOWN -- climb down a ledge (behind first, then in front) or crouch
+PC_DOWN: PROC
+        PSHR    R5
+        CALL    DIRSIGN
+        NEGR    R0                  ; behind
+        CALL    CLIMBDN_SIDE
+        TSTR    R0
+        BNEQ    @@x
+        CALL    DIRSIGN             ; in front
+        CALL    CLIMBDN_SIDE
+        TSTR    R0
+        BNEQ    @@x
+        MVII    #SEQ_CROUCH, R0
+        MVO     R0, CUR_SEQ
+@@x:    PULR    R7
+        ENDP
+
+;; CLIMBDN_SIDE -- R0 = side (+1 right / -1 left).  If that neighbour tile is
+;;   open, face away from it and start climbing down.  R0 != 0 if started.
+CLIMBDN_SIDE: PROC
+        PSHR    R5
+        MOVR    R0, R4              ; side
+        MVI     CUR_X, R0
+        CALL    XCOL
+        PSHR    R3
+        ADDR    R4, R3
+        MVI     CUR_ROW, R2
+        CALL    TILEAT
+        CALL    HASFLOOR
+        PULR    R3
+        BNEQ    @@no
+        MOVR    R3, R0
+        SLL     R0, 2
+        SLL     R0, 2               ; 16c
+        TSTR    R4
+        BMI     @@left
+        ADDI    #11, R0
+        MVO     R0, CUR_X
+        MVII    #1, R0
+        MVO     R0, CUR_DIR
+        B       @@go
+@@left: ADDI    #5, R0
+        MVO     R0, CUR_X
+        CLRR    R0
+        MVO     R0, CUR_DIR
+@@go:   MVII    #SEQ_CLIMBDN, R0
+        MVO     R0, CUR_SEQ
+        MVII    #1, R0
+        PULR    R7
+@@no:   CLRR    R0
+        PULR    R7
+        ENDP
+
+;; ======================================================================== ;;
+;;  Sequence events                                                         ;;
+;; ======================================================================== ;;
+
+EVT_FALL: PROC
+        PSHR    R5
+        CALL    START_FALL
+        PULR    R7
+        ENDP
+
+EVT_DROP: PROC
+        PSHR    R5
+        CLRR    R0
+        MVO     R0, CUR_VX
+        CALL    START_FALL
+        PULR    R7
+        ENDP
+
+EVT_RUNVX: PROC
+        MVII    #3, R0
+        MVO     R0, CUR_VX
+        JR      R5
+        ENDP
+EVT_JUMPVX: PROC
+        MVII    #2, R0
+        MVO     R0, CUR_VX
+        JR      R5
+        ENDP
+EVT_STOPVX: PROC
+        CLRR    R0
+        MVO     R0, CUR_VX
+        JR      R5
+        ENDP
+EVT_SHEATHED:
+EVT_HEADBUMP:
+EVT_LANDED: PROC
+        JR      R5
+        ENDP
+
+;; EVT_LAND -- end of a jump: is there a floor?
+EVT_LAND: PROC
+        PSHR    R5
+        CALL    FLOOR_UNDER
+        MOVR    R0, R4
+        CALL    HASFLOOR
+        BNEQ    @@floor
+        CLRR    R0
+        MVI     CUR_ACT, R1
+        CMPI    #A_AIR, R1
+        BNEQ    @@vx
+        MVII    #3, R0
+@@vx:   MVO     R0, CUR_VX
+        CALL    START_FALL
+        PULR    R7
+@@floor: CMPI   #T_SPIKES, R4
+        BNEQ    @@ns
+        MVI     CURID, R0
+        TSTR    R0
+        BNEQ    @@ns
+        CALL    SPIKE_DEATH
+        PULR    R7
+@@ns:   CMPI    #T_LOOSE, R4
+        BNEQ    @@nl
+        CALL    LOOSE_UNDER_CUR
+@@nl:   MVI     CUR_ACT, R0
+        CMPI    #A_AIR, R0
+        BNEQ    @@x
+        MVII    #S_LAND, R0
+        CALL    SFX_PLAY
+@@x:    PULR    R7
+        ENDP
+
+;; EVT_GRAB -- top of a jump up: grab the ledge in front, or bump the head
+EVT_GRAB: PROC
+        PSHR    R5
+        MVI     CUR_X, R0
+        CALL    XCOL
+        MVI     CUR_ROW, R2
+        DECR    R2
+        PSHR    R3
+        CALL    TILEAT
+        PULR    R3
+        MOVR    R0, R4              ; tile above
+        CMPI    #T_WALL, R0
+        BEQ     @@bump
+        PSHR    R3
+        CALL    HASFLOOR
+        PULR    R3
+        BNEQ    @@bump
+        ; open above: ledge in front?
+        CALL    DIRSIGN
+        PSHR    R3
+        ADDR    R0, R3
+        MVI     CUR_ROW, R2
+        DECR    R2
+        CALL    TILEAT
+        PULR    R3
+        CMPI    #T_WALL, R0
+        BEQ     @@x
+        PSHR    R3
+        CALL    HASFLOOR
+        PULR    R3
+        BEQ     @@x
+        ; grab!
+        MOVR    R3, R0
+        SLL     R0, 2
+        SLL     R0, 2
+        MVI     CUR_DIR, R1
+        TSTR    R1
+        BNEQ    @@gl
+        ADDI    #12, R0
+        B       @@gs
+@@gl:   ADDI    #4, R0
+@@gs:   MVO     R0, CUR_X
+        MVI     CUR_ROW, R2
+        DECR    R2
+        CALL    FLOORY
+        ADDI    #25, R0
+        MVO     R0, CUR_Y
+        CLRR    R0
+        MVO     R0, CUR_VX
+        MVII    #SEQ_HANG, R0
+        MVO     R0, CUR_SEQ
+        MVII    #S_LAND, R0
+        CALL    SFX_PLAY
+        PULR    R7
+@@bump: MVII    #S_THUD, R0
+        CALL    SFX_PLAY
+        CMPI    #T_LOOSE, R4
+        BNEQ    @@x
+        MVI     CUR_ROW, R2
+        DECR    R2
+        BMI     @@x
+        CMPI    #3, R2
+        BC      @@x
+        CALL    RC2IDX
+        CALL    LOOSE_KNOCK
+@@x:    PULR    R7
+        ENDP
+
+EVT_CLIMBED: PROC
+        MVI     CUR_ROW, R0
+        DECR    R0
+        ANDI    #$FF, R0
+        MVO     R0, CUR_ROW
+        JR      R5
+        ENDP
+
+EVT_HANGDN: PROC
+        MVI     CUR_ROW, R0
+        INCR    R0
+        MVO     R0, CUR_ROW
+        JR      R5
+        ENDP
+
+EVT_DEAD: PROC
+        MVI     CURID, R0
+        TSTR    R0
+        BNEQ    @@g
+        MVII    #GS_DEAD, R0
+        MVO     R0, GSTATE
+        CLRR    R0
+        MVO     R0, GSTMR
+        JR      R5
+@@g:    MVII    #$80 + GBODY_TICKS, R0  ; the guard's body vanishes later
+        MVO     R0, CUR_AIT
+        JR      R5
+        ENDP
+
+EVT_EXIT: PROC
+        CLRR    R0
+        MVO     R0, CUR_ON
+        MVII    #GS_EXIT, R0
+        MVO     R0, GSTATE
+        CLRR    R0
+        MVO     R0, GSTMR
+        JR      R5
+        ENDP
+
+;; EVT_STEPMOVE -- careful step: up to 10 px, stopping at an edge
+EVT_STEPMOVE: PROC
+        PSHR    R5
+        MVI     CUR_DIR, R0
+        TSTR    R0
+        BNEQ    @@left
+        MVI     CUR_X, R4
+        ADDI    #10, R4             ; target
+        MOVR    R4, R0
+        ADDI    #3, R0              ; toe
+        CALL    XCOL
+        PSHR    R3
+        MVI     CUR_ROW, R2
+        CALL    TILEAT
+        CMPI    #T_WALL, R0
+        BNEQ    @@hr
+        PULR    R3
+        B       @@mv
+@@hr:   CALL    HASFLOOR
+        PULR    R3
+        BNEQ    @@mv
+        MOVR    R3, R0
+        SLL     R0, 2
+        SLL     R0, 2
+        SUBI    #4, R0
+        MOVR    R0, R4
+        CMP     CUR_X, R4           ; target - x
+        BGE     @@mv
+        MVI     CUR_X, R4
+        B       @@mv
+@@left: MVI     CUR_X, R4
+        SUBI    #10, R4
+        MOVR    R4, R0
+        SUBI    #3, R0
+        CALL    XCOL
+        PSHR    R3
+        MVI     CUR_ROW, R2
+        CALL    TILEAT
+        CMPI    #T_WALL, R0
+        BNEQ    @@hl
+        PULR    R3
+        B       @@mv
+@@hl:   CALL    HASFLOOR
+        PULR    R3
+        BNEQ    @@mv
+        MOVR    R3, R0
+        INCR    R0
+        SLL     R0, 2
+        SLL     R0, 2
+        ADDI    #3, R0
+        MOVR    R0, R4
+        CMP     CUR_X, R4
+        BLE     @@mv
+        MVI     CUR_X, R4
+@@mv:   MOVR    R4, R0
+        SUB     CUR_X, R0           ; delta
+        MVO     R4, CUR_X
+        MVI     CUR_MOVE, R1
+        ADDR    R0, R1
+        MVO     R1, CUR_MOVE
+        PULR    R7
+        ENDP

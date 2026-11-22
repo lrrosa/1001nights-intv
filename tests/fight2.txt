@@ -1,0 +1,77 @@
+r 1500000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 600000
+e {HASSWORD} 1
+e {CUR16} 96
+e {PL16} 96
+r 4800
+e {DBG_IN} 1
+r 19200
+e {DBG_IN} 0
+r 4800
+e {DBG_IN} 0
+r 9600
+e {PL16} 96
+r 28800
+vs
+m {PL8} 8
+m {GU8} 8
+m {GU16} 1
+r 28800
+vs
+e {DBG_IN} 20
+r 4800
+e {DBG_IN} 0
+r 4800
+vs
+r 9600
+vs
+r 19200
+vs
+m {GU8} 8
+e {DBG_IN} 20
+r 4800
+e {DBG_IN} 0
+r 28800
+vs
+e {DBG_IN} 20
+r 4800
+e {DBG_IN} 0
+r 28800
+e {DBG_IN} 20
+r 4800
+e {DBG_IN} 0
+r 28800
+e {DBG_IN} 20
+r 4800
+e {DBG_IN} 0
+r 28800
+vs
+m {PL8} 8
+m {GU8} 8
+r 48000
+vs
+r 96000
+vs
+m {PL8} 16
+m {GU8} 16
+r 48000
+vs

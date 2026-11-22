@@ -1,0 +1,215 @@
+;; ======================================================================== ;;
+;;  SCREENS.ASM -- title, story, level intro, game over, ending             ;;
+;; ======================================================================== ;;
+
+;; PRINT_BLOCK -- R1 = text block: { DECLE row*20+col, colour, chars.., 0 }*
+;;   terminated by a negative word
+PRINT_BLOCK: PROC
+        PSHR    R5
+@@l:    MVI@    R1, R0
+        TSTR    R0
+        BMI     @@x
+        ADDI    #BACKTAB, R0
+        MOVR    R0, R4
+        INCR    R1
+        MVI@    R1, R3
+        INCR    R1
+        CALL    PRINTS
+        INCR    R1
+        B       @@l
+@@x:    PULR    R7
+        ENDP
+
+;; WAITBTN -- wait for a button or keypad press (R0 = ticks waited, max 255)
+WAITBTN: PROC
+        PSHR    R5
+        CALL    WAITTICK
+        CLRR    R0
+        MVO     R0, IN_NEW
+@@w:    CALL    WAITTICK
+        MVI     IN_NEW, R0
+        ANDI    #K_JUMP + K_ACTION + K_KEYPAD, R0
+        BEQ     @@w
+        PULR    R7
+        ENDP
+
+;; WAITBTN_T -- like WAITBTN but gives up after R1 ticks
+WAITBTN_T: PROC
+        PSHR    R5
+        MVO     R1, GSTMR
+@@w:    CALL    WAITTICK
+        MVI     IN_NEW, R0
+        ANDI    #K_JUMP + K_ACTION + K_KEYPAD, R0
+        BNEQ    @@x
+        MVI     GSTMR, R1
+        DECR    R1
+        MVO     R1, GSTMR
+        BNEQ    @@w
+@@x:    PULR    R7
+        ENDP
+
+;; SCREEN_PREP -- black screen, no sprites, no clock
+SCREEN_PREP: PROC
+        PSHR    R5
+        CLRR    R0
+        MVO     R0, CLOCKON
+        MVO     R0, COL_BG
+        MVO     R0, MSGTMR
+        CALL    HIDE_MOBS
+        CALL    CLRSCR
+        PULR    R7
+        ENDP
+
+;; DECOR -- arches on top, floor on the bottom row, two torches
+DECOR:  PROC
+        PSHR    R5
+        MVII    #BACKTAB, R4
+        MVII    #10, R3
+@@a:    MVII    #C_ARCH_L, R0
+        MVII    #CTAN, R1
+        CALL    MKCARD
+        MVO@    R0, R4
+        MVII    #C_ARCH_R, R0
+        MVII    #CTAN, R1
+        CALL    MKCARD
+        MVO@    R0, R4
+        DECR    R3
+        BNEQ    @@a
+        MVII    #BACKTAB + 220, R4
+        MVII    #20, R3
+@@f:    MVII    #C_FLOOR_M, R0
+        MVII    #CCYAN, R1
+        CALL    MKCARD
+        MVO@    R0, R4
+        DECR    R3
+        BNEQ    @@f
+        PULR    R7
+        ENDP
+
+;; TORCHES -- two torches on the sides
+TORCHES: PROC
+        PSHR    R5
+        MVII    #C_FLAME, R0
+        MVII    #CORANGE, R1
+        CALL    MKCARD
+        MVO     R0, BACKTAB + 141
+        MVO     R0, BACKTAB + 158
+        MVII    #C_TBASE, R0
+        MVII    #CBROWN, R1
+        CALL    MKCARD
+        MVO     R0, BACKTAB + 161
+        MVO     R0, BACKTAB + 178
+        PULR    R7
+        ENDP
+
+;; ------------------------------------------------------------------------ ;;
+TITLE_SCREEN: PROC
+        MVII    #STACK, R6
+        CALL    SCREEN_PREP
+        CALL    DECOR
+        CALL    TORCHES
+        MVII    #TXT_TITLE, R1
+        CALL    PRINT_BLOCK
+        MVII    #TUNE_TITLE, R0
+        CALL    PLAY_MUSIC
+        CALL    WAITBTN
+        ; story, page 1
+        CALL    CLRSCR
+        MVII    #TXT_STORY1, R1
+        CALL    PRINT_BLOCK
+        CALL    WAITBTN
+        CALL    CLRSCR
+        MVII    #TXT_STORY2, R1
+        CALL    PRINT_BLOCK
+        CALL    WAITBTN
+        CALL    CLRSCR
+        MVII    #TXT_HELP, R1
+        CALL    PRINT_BLOCK
+        CALL    WAITBTN
+        CALL    STOP_MUSIC
+        B       GAME_NEW
+        ENDP
+
+;; LEVEL_INTRO -- "LEVEL n" and the level's name
+LEVEL_INTRO: PROC
+        PSHR    R5
+        CALL    SCREEN_PREP
+        CALL    DECOR
+        CALL    TORCHES
+        MVII    #TXT_LEVEL, R1
+        CALL    PRINT_BLOCK
+        MVII    #BACKTAB + 92, R4
+        MVI     LEVEL, R0
+        INCR    R0
+        MVII    #CWHITE, R3
+        CALL    PRNUM2
+        ; the name, centred on row 6
+        MVI     LEVEL, R0
+        ADDI    #LEVEL_TABLE, R0
+        MOVR    R0, R1
+        MVI@    R1, R0
+        ADDI    #LH_NAME, R0
+        MOVR    R0, R1
+        MVI@    R1, R1              ; name string
+        MOVR    R1, R2
+        CLRR    R0
+@@len:  MVI@    R2, R3
+        TSTR    R3
+        BEQ     @@lz
+        INCR    R2
+        INCR    R0
+        B       @@len
+@@lz:   MVII    #20, R2
+        SUBR    R0, R2
+        SLR     R2, 1
+        ADDI    #BACKTAB + 120, R2
+        MOVR    R2, R4
+        MVII    #CYELLOW, R3
+        CALL    PRINTS
+        MVII    #100, R1
+        CALL    WAITBTN_T
+        PULR    R7
+        ENDP
+
+;; GAME_OVER -- the sun has risen
+GAME_OVER: PROC
+        MVII    #STACK, R6
+        CALL    SCREEN_PREP
+        MVII    #TXT_OVER, R1
+        CALL    PRINT_BLOCK
+        MVII    #S_DIE, R0
+        CALL    SFX_PLAY
+        CALL    WAITBTN
+        B       TITLE_SCREEN
+        ENDP
+
+;; ENDING -- the princess is saved
+ENDING: PROC
+        MVII    #STACK, R6
+        CALL    SCREEN_PREP
+        CALL    DECOR
+        MVII    #TXT_END1, R1
+        CALL    PRINT_BLOCK
+        MVII    #TUNE_TITLE, R0
+        CALL    PLAY_MUSIC
+        CALL    WAITBTN
+        CALL    CLRSCR
+        MVII    #TXT_END2, R1
+        CALL    PRINT_BLOCK
+        ; time left
+        MVI     SECLEFT, R0
+        ADDI    #59, R0
+        CLRR    R1
+@@d:    CMPI    #60, R0
+        BLT     @@q
+        SUBI    #60, R0
+        INCR    R1
+        B       @@d
+@@q:    MOVR    R1, R0
+        MVII    #BACKTAB + 180, R4
+        MVII    #CWHITE, R3
+        CALL    PRNUM2
+        CALL    WAITBTN
+        CALL    STOP_MUSIC
+        B       TITLE_SCREEN
+        ENDP
