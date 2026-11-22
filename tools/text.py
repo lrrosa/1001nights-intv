@@ -29,7 +29,8 @@ out += block("TXT_TITLE", [
     (3, "ADVENTURE", "white"),
     (5, "A tale of Baghdad", "tan"),
     (8, "PRESS ANY BUTTON", "green"),
-    (10, "2026", "tan"),
+    (10, "  LRRosa 2026", "tan"),   # TITLE_SCREEN puts a (c) card at col 3
+
 ])
 out += block("TXT_STORY1", [
     (1, "Baghdad, long ago...", "yellow"),

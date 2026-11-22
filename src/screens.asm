@@ -88,17 +88,29 @@ DECOR:  PROC
 
 ;; TORCHES -- two torches on the sides
 TORCHES: PROC
+        MVII    #BACKTAB + 140, R3  ; flames on row 7, holders on row 8
+TORCHES_AT:                         ; R3 = BACKTAB address of the flame row
         PSHR    R5
+        PSHR    R3
         MVII    #C_FLAME, R0
         MVII    #CORANGE, R1
         CALL    MKCARD
-        MVO     R0, BACKTAB + 141
-        MVO     R0, BACKTAB + 158
+        PULR    R3
+        MOVR    R3, R4
+        INCR    R4
+        MVO@    R0, R4              ; column 1
+        ADDI    #16, R4
+        MVO@    R0, R4              ; column 18
+        PSHR    R3
         MVII    #C_TBASE, R0
         MVII    #CBROWN, R1
         CALL    MKCARD
-        MVO     R0, BACKTAB + 161
-        MVO     R0, BACKTAB + 178
+        PULR    R3
+        MOVR    R3, R4
+        ADDI    #21, R4
+        MVO@    R0, R4              ; next row, column 1
+        ADDI    #16, R4
+        MVO@    R0, R4              ; next row, column 18
         PULR    R7
         ENDP
 
@@ -106,10 +118,19 @@ TORCHES: PROC
 TITLE_SCREEN: PROC
         MVII    #STACK, R6
         CALL    SCREEN_PREP
+        CALL    VID_OFF
+        MVII    #COPY_BMP, R1       ; (c) sign into a theme slot; every
+        MVII    #GRAM + TH_FIRST*8, R4 ; level reloads the theme slots
+        CALL    UPL4
         CALL    DECOR
         CALL    TORCHES
         MVII    #TXT_TITLE, R1
         CALL    PRINT_BLOCK
+        MVII    #TH_FIRST, R0        ; the (c) card
+        MVII    #CTAN, R1
+        CALL    MKCARD
+        MVO     R0, BACKTAB + 203   ; row 10, col 3: before "LRRosa 2026"
+        CALL    VID_ON
         MVII    #TUNE_TITLE, R0
         CALL    PLAY_MUSIC
         CALL    WAITBTN
@@ -129,6 +150,9 @@ TITLE_SCREEN: PROC
         CALL    STOP_MUSIC
         B       GAME_NEW
         ENDP
+
+COPY_BMP:                           ; (c): ..####.. .#....#. #..###.# #.##...#
+        DECLE   $423C, $B19D, $9DB1, $3C42
 
 ;; LEVEL_INTRO -- "LEVEL n" and the level's name
 LEVEL_INTRO: PROC

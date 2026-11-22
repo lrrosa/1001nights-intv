@@ -9,8 +9,8 @@ TXT_TITLE:
         STRING  "A tale of Baghdad", 0
         DECLE   162, 5
         STRING  "PRESS ANY BUTTON", 0
-        DECLE   208, 3
-        STRING  "2026", 0
+        DECLE   203, 3
+        STRING  "  LRRosa 2026", 0
         DECLE   -1
 TXT_STORY1:
         DECLE   20, 6
