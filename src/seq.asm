@@ -60,6 +60,7 @@ SEQ_RUNSTART:
 SEQ_RUN:
         SF      FR_RUN1, 4, 0
         SF      FR_RUN2, 4, 0
+        SSND    S_STEP
         SF      FR_RUN3, 4, 0
         SF      FR_RUN4, 4, 0
         SF      FR_RUN5, 4, 0
@@ -68,14 +69,17 @@ SEQ_RUN:
 
 SEQ_RUNSTOP:
         SACT    A_BUSY
+        SSND    S_STEP
         SF      FR_STOP1, 3, 0
         SF      FR_STOP2, 2, 0
         SF      FR_STOP2, 1, 0
+        SSND    S_STEP
         SF      FR_STAND, 0, 0
         SGOTO   SEQ_STAND
 
 SEQ_RUNTURN:
         SACT    A_BUSY
+        SSND    S_STEP
         SF      FR_STOP1, 3, 0
         SF      FR_STOP2, 1, 0
         SFLIP
@@ -88,6 +92,7 @@ SEQ_CSTEP:
         SF      FR_STEP1, 0, 0
         SEVT    EV_STEPMOVE
         SF      FR_STEP2, 0, 0
+        SSND    S_STEP
         SF      FR_STEP3, 0, 0
         SF      FR_STEP3, 0, 0
         SF      FR_STAND, 0, 0
@@ -263,6 +268,7 @@ SEQ_EXIT:
         SACT    A_BUSY
         SF      FR_STEP1, 0, 0
         SF      FR_STEP2, 0, 0
+        SSND    S_STEP
         SF      FR_STEP3, 0, 0
         SF      FR_STAND, 0, 0
         SEVT    EV_EXIT

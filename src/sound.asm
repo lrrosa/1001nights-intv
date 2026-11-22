@@ -34,10 +34,16 @@ SND_INIT: PROC
         ENDP
 
 ;; SFX_PLAY -- R0 = effect id (0 = none).  Uses R0, R1 only.
+;; Footsteps are quiet filler: they never cut another effect short.
 SFX_PLAY: PROC
         TSTR    R0
         BEQ     @@x
-        ADDI    #SFXTAB - 1, R0
+        CMPI    #S_STEP, R0
+        BNEQ    @@go
+        MVI     SFX_PTR, R1
+        TSTR    R1
+        BNEQ    @@x
+@@go:   ADDI    #SFXTAB - 1, R0
         MOVR    R0, R1
         MVI@    R1, R0
         DIS
@@ -158,6 +164,7 @@ SFXTAB: DECLE   SFX_JUMP, SFX_LAND, SFX_THUD, SFX_SWORD
         DECLE   SFX_CLANG, SFX_HIT, SFX_GATE, SFX_CRASH
         DECLE   SFX_DRINK, SFX_DIE, SFX_PICKUP, SFX_PLATE
         DECLE   SFX_SLAM, SFX_SLICE, SFX_SPIKE, SFX_LIFE
+        DECLE   SFX_STEP
 
 NZ          EQU     $8000
 SFX_JUMP:   DECLE   300, $10A, 250, $108, 210, $106, 0
@@ -176,6 +183,7 @@ SFX_SLAM:   DECLE   NZ+31, $10F, 700, $10D, NZ+31, $20A, NZ+31, $206, 0
 SFX_SLICE:  DECLE   NZ+2, $10E, NZ+1, $10C, 90, $108, NZ+1, $104, 0
 SFX_SPIKE:  DECLE   NZ+4, $00C, 120, $00A, NZ+6, $007, 0
 SFX_LIFE:   DECLE   254, $40C, 201, $40C, 169, $40C, 127, $80C, 0
+SFX_STEP:   DECLE   NZ+31, $007, NZ+31, $003, 0
 
 ;; ---- music: melody period, bass period, frames (0 frames = loop) ------
 ;; Hijaz-flavoured scale on D (D Eb F# G A Bb C D)

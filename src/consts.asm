@@ -138,6 +138,7 @@ S_SLAM      EQU     13
 S_SLICE     EQU     14
 S_SPIKE     EQU     15
 S_LIFE      EQU     16
+S_STEP      EQU     17
 
 ; ---- gate modes (upper bits of GATEST) ------------------------------------
 G_IDLE      EQU     $00
