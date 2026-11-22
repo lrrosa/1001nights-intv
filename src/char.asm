@@ -276,10 +276,17 @@ GATE_CLOSED_AT: PROC
 ;;  BLOCKCHK -- stop CUR at walls / closed gates in the direction of R0     ;;
 ;;  (R0 = signed movement this tick).  Returns R0 != 0 if it was blocked.   ;;
 ;; ------------------------------------------------------------------------ ;;
+;; Gates are checked along the whole move of the tick (old centre -> new
+;; leading edge): jumps move up to 7 px per tick and would otherwise step
+;; over the 4 px wide blocking zone in front of the bars.
 BLOCKCHK: PROC
         PSHR    R5
         TSTR    R0
-        BEQ     @@none
+        BEQ     @@none0
+        MVI     CUR_X, R1
+        SUBR    R0, R1              ; centre x before this tick's move
+        PSHR    R1                  ; (popped at @@hit / @@none)
+        TSTR    R0
         BMI     @@left
         ; ---- moving right: leading edge x+4
         MVI     CUR_X, R0
@@ -295,8 +302,11 @@ BLOCKCHK: PROC
         SUBI    #5, R0
         MVO     R0, CUR_X
         B       @@hit
-@@rg:   ; gate in the tile of the centre: bars at 16c+11
+@@rg:   ; closed gate g whose bars (xg = 16g+11) the leading edge x+4 has
+        ; reached: g = (x+4-11) >> 4.  Blocked unless the old centre was
+        ; already past them.
         MVI     CUR_X, R0
+        SUBI    #7, R0
         CALL    XCOL
         MVI     CUR_ROW, R2
         CALL    GATE_CLOSED_AT
@@ -305,12 +315,10 @@ BLOCKCHK: PROC
         SLL     R0, 2
         SLL     R0, 2
         ADDI    #11, R0             ; xg
-        MVI     CUR_X, R1
-        CMPR    R0, R1              ; x - xg
-        BGE     @@none              ; already past (on the right side)
-        ADDI    #4, R1
-        CMPR    R0, R1
-        BLT     @@none
+        PULR    R1
+        PSHR    R1                  ; old centre
+        CMPR    R0, R1              ; old - xg
+        BGE     @@none              ; was already on the right side
         SUBI    #5, R0
         MVO     R0, CUR_X
         B       @@hit
@@ -329,7 +337,10 @@ BLOCKCHK: PROC
         ADDI    #4, R0
         MVO     R0, CUR_X
         B       @@hit
-@@lg:   MVI     CUR_X, R0
+@@lg:   ; closed gate g whose bars the leading edge x-4 has reached:
+        ; g = (x+1) >> 4 (first bars right of x-4)
+        MVI     CUR_X, R0
+        INCR    R0
         CALL    XCOL
         MVI     CUR_ROW, R2
         CALL    GATE_CLOSED_AT
@@ -337,18 +348,18 @@ BLOCKCHK: PROC
         MOVR    R3, R0
         SLL     R0, 2
         SLL     R0, 2
-        ADDI    #11, R0
-        MVI     CUR_X, R1
-        CMPR    R0, R1
-        BLT     @@none              ; on the left side already
-        SUBI    #4, R1
-        CMPR    R0, R1
-        BGE     @@none
+        ADDI    #11, R0             ; xg
+        PULR    R1
+        PSHR    R1                  ; old centre
+        CMPR    R0, R1              ; old - xg
+        BLT     @@none              ; was already on the left side
         ADDI    #5, R0
         MVO     R0, CUR_X
-@@hit:  MVII    #1, R0
+@@hit:  PULR    R1
+        MVII    #1, R0
         PULR    R7
-@@none: CLRR    R0
+@@none: PULR    R1
+@@none0: CLRR   R0
         PULR    R7
         ENDP
 
