@@ -234,9 +234,9 @@ add("STAND",   pose(lean=2, tf=5, tb=-5, af=6, ef=6, ab=-8, eb=8))
 add("TURN",    pose(lean=0, tf=3, tb=-3, af=-20, ef=40, ab=20, eb=-30))
 add("BUMP",    pose(lean=-12, tf=12, tb=-8, kb=10, af=40, ef=30, ab=-30, eb=10))
 # Run start
-add("RS1",     pose(lean=8,  tf=15, kf=10, tb=-8, kb=10, af=15, ef=20, ab=-15, eb=10))
-add("RS2",     pose(lean=14, tf=28, kf=15, tb=-18, kb=30, af=25, ef=30, ab=-25, eb=10))
-add("RS3",     pose(lean=18, tf=35, kf=10, tb=-28, kb=40, af=35, ef=40, ab=-35, eb=20))
+add("RS1",     pose(lean=8,  tf=15, kf=10, tb=-8, kb=10, af=10, ef=35, ab=-15, eb=25))
+add("RS2",     pose(lean=14, tf=28, kf=15, tb=-18, kb=30, af=8, ef=60, ab=-22, eb=45))
+add("RS3",     pose(lean=18, tf=35, kf=10, tb=-28, kb=40, af=2, ef=80, ab=-20, eb=65))
 # Run cycle
 for i in range(6):
     ph = i * 60.0
@@ -246,7 +246,9 @@ for i in range(6):
     kf = 35 + 50 * max(0.0, math.cos(rad(ph)))
     kb = 35 + 50 * max(0.0, math.cos(rad(ph + 180)))
     add("RUN%d" % (i + 1), pose(lean=16, tf=36 * s, kf=kf, tb=36 * s2, kb=kb,
-                                af=-35 * s + 10, ef=50, ab=-35 * s2 + 10, eb=50))
+                                # arms pump close to the body: the elbow bends more
+                                # as the arm comes forward, so the hand stays near the chest
+                                af=-22 * s - 8, ef=90 - 30 * s, ab=-22 * s2 - 8, eb=90 - 30 * s2))
 # Stop
 add("STOP1",   pose(lean=-8, tf=40, kf=0, tb=-20, kb=50, af=30, ef=20, ab=-20, eb=20))
 add("STOP2",   pose(lean=-2, tf=20, kf=10, tb=-10, kb=30, af=10, ef=20, ab=-10, eb=20))
