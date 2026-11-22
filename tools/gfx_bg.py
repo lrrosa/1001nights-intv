@@ -46,23 +46,23 @@ CARDS = [
 ("FLOOR_LE", _band_lend()),
 ("FLOOR_RE", _band_rend()),
 ("WALL_J", """
-.#######
+..######
 .#######
 .###.###
 .#######
 .#######
 .#####.#
-.#######
+..######
 ........
 """),
 ("WALL_N", """
-########
+#######.
 ######.#
 ########
 ########
 ##.#####
 ########
-########
+#######.
 ........
 """),
 ("LOOSE", """
@@ -393,33 +393,23 @@ TART = {
 # dungeon / tower pillar: stone blocks with a dotted side face
 "STONE_TOP": """
 #######.
-#####...
+.###....
 #####.#.
 #.###...
 #####.#.
 #####...
-#####.#.
+.###..#.
 ......#.
 """,
 "STONE_SHAFT": """
-#####...
+.###....
 #####.#.
 #####...
-####..#.
-#####...
 #####.#.
-#####...
+#.###...
+#####.#.
+.###....
 ......#.
-""",
-"STONE_BASE": """
-#####...
-#####.#.
-###.#...
-#####.#.
-#####...
-#####.#.
-######..
-#######.
 """,
 "STONE_BACK": """
 .###....
@@ -527,7 +517,7 @@ TART = {
 }
 TART["SIDE_B"] = _cut(TART["SIDE_O"])
 
-_STONE = dict(PTOP="STONE_TOP", PSHAFT="STONE_SHAFT", PBOT="STONE_BASE", PBACK="STONE_BACK",
+_STONE = dict(PTOP="STONE_TOP", PSHAFT="STONE_SHAFT", PBOT="STONE_SHAFT", PBACK="STONE_BACK",
               WSIDE_E="SIDE_E", WSIDE_O="SIDE_O", WSIDE_B="SIDE_B")
 _WINDOW = dict(DECO_A="WIN_TL", DECO_B="WIN_TR", DECO_C="WIN_BL", DECO_D="WIN_BR")
 THEMES = [   # same order as the level themes: dungeon, palace, tower
