@@ -318,9 +318,9 @@ LOAD_BGCARDS: PROC
 @@l:    CALL    UPL4
         DECR    R2
         BNEQ    @@l
-        ; clear sprite + slab cards (0-19)
+        ; clear sprite + slab cards (0 .. BG_FIRST-1)
         MVII    #GRAM, R4
-        MVII    #20*8, R1
+        MVII    #BG_FIRST*8, R1
         CLRR    R0
 @@c:    MVO@    R0, R4
         DECR    R1

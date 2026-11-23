@@ -12,7 +12,7 @@ import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-BG_FIRST = 20       # cards 0-15 sprites, 16-19 falling slab
+BG_FIRST = 18       # cards 0-15 sprites, 16-17 falling slab
 
 def _band_lend():
     rows = ["........"]
@@ -30,6 +30,32 @@ def _band_rend():
         rows.append("".join("#" if (x == e or (0 <= x < e and x % 2 == 0)) else "." for x in range(8)))
     rows.append("........")
     return "\n".join(rows)
+
+
+def _plate(part, x0):
+    """raised pressure plate: a striped slab whose flat top stands 4 px above
+    the floor band, with long ramps (2 px per row).  part 0 = top card (row
+    above the floor), part 1 = floor-row card (shared by both halves)."""
+    rows = []
+    for r in range(12):
+        e = (4, 4, 2, 0)[r] if r < 4 else 0
+        line = ""
+        for x in range(16):
+            if r == 0:
+                on = False
+            elif r >= 8:                    # the floor under the slab
+                on = r == 11 or x % 2 == 0
+            elif r == 1:                    # flat top
+                on = e <= x <= 14 - e
+            elif r < 4:                     # ramps
+                on = x in (e, e + 1, 13 - e, 14 - e) or (e < x < 14 - e and x % 2 == 0)
+            else:                           # sides and bottom edge
+                on = r == 7 or x % 2 == 0
+            line += "#" if on else "."
+        rows.append(line[x0:x0 + 8])
+    if part == 0:
+        return "\n".join(["........"] * 4 + rows[0:4])
+    return "\n".join(rows[4:12])
 
 
 CARDS = [
@@ -85,16 +111,9 @@ CARDS = [
 ###.####
 ........
 """),
-("PLATE", """
-########
-########
-#.#.#.#.
-#.#.#.#.
-#.#.#.#.
-#.#.#.#.
-#.#.#.#.
-########
-"""),
+("PLATE_TL", _plate(0, 0)),
+("PLATE_TR", _plate(0, 8)),
+("PLATE", _plate(1, 0)),
 ("DEBRIS", """
 .#...##.
 ###.####
@@ -319,13 +338,13 @@ CARDS = [
 ..###...
 """),
 ("TBASE", """
+..####..
+..####..
 ...##...
 ...##...
 ...##...
 ...##...
-...##...
-...##...
-........
+...#....
 ........
 """),
 ("HP_FULL", """
@@ -349,6 +368,7 @@ CARDS = [
 ........
 """),
 ]
+
 
 # ---------------------------------------------------------------------------
 # Per-theme cards.  These GRAM slots are reloaded when a level starts, so the
@@ -452,27 +472,6 @@ TART = {
 .######.
 ########
 """,
-# wall patch (dungeon)
-"BW_J": """
-...#....
-...#....
-.#####..
-...#.#..
-.#.###..
-.#...#..
-.###....
-...#....
-""",
-"BW_N": """
-........
-..#.....
-.####...
-..#.#...
-....###.
-....#...
-........
-........
-""",
 # window (palace, tower)
 "WIN_TL": """
 ......##
@@ -516,12 +515,33 @@ TART = {
 """,
 }
 TART["SIDE_B"] = _cut(TART["SIDE_O"])
+# bare bricks behind (dungeon): wall stone shapes, outline + half-tone inside
+TART["BK_J"] = """
+..######
+.#.#.#.#
+.##.#.#.
+.#.#.#.#
+.##.#.#.
+.#.#.#.#
+..######
+........
+"""
+TART["BK_N"] = """
+######..
+.#.#.##.
+#.#.#.#.
+.#.#.##.
+#.#.#.#.
+.#.#.##.
+######..
+........
+"""
 
 _STONE = dict(PTOP="STONE_TOP", PSHAFT="STONE_SHAFT", PBOT="STONE_SHAFT", PBACK="STONE_BACK",
               WSIDE_E="SIDE_E", WSIDE_O="SIDE_O", WSIDE_B="SIDE_B")
 _WINDOW = dict(DECO_A="WIN_TL", DECO_B="WIN_TR", DECO_C="WIN_BL", DECO_D="WIN_BR")
 THEMES = [   # same order as the level themes: dungeon, palace, tower
-    dict(_STONE, DECO_A="BW_J", DECO_B="BW_N", DECO_C="BW_J", DECO_D="BW_N"),
+    dict(_STONE, DECO_A="BK_J", DECO_B="BK_N", DECO_C="BK_J", DECO_D="BK_N"),
     dict(_STONE, PTOP="PAL_TOP", PSHAFT="PAL_SHAFT", PBOT="PAL_BASE", PBACK="PAL_SHAFT", **_WINDOW),
     dict(_STONE, **_WINDOW),
 ]

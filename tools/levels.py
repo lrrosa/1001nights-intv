@@ -233,6 +233,22 @@ def convert(path, num):
             raise LevelError("%s: plate in room %d tile %d opens missing gate %X" % (path, rn, idx, gid))
     # links
     links = []
+    # dungeon walls: sprinkle brick patches on plain background tiles so the
+    # rooms do not look empty (fixed pseudo-random choice per level/room)
+    if theme == 0:
+        import random
+        for ri, tl in enumerate(tiles):
+            rnd = random.Random(num * 1009 + ri * 37)
+            for idx in range(30):
+                c = idx % 10
+                if tl[idx] not in (T_EMPTY, T_FLOOR) or c == 0:
+                    continue
+                left = tl[idx - 1]
+                above = tl[idx - 10] if idx >= 10 else None
+                if left & 15 in (T_WALL, T_PILLAR) or left >> 4 or (above is not None and above >> 4 == DECO['b']):
+                    continue
+                if rnd.random() < 0.16:
+                    tl[idx] |= DECO['b'] << 4
     for (gx, gy, rm) in rooms:
         links.append((pos.get((gx - 1, gy), 0), pos.get((gx + 1, gy), 0),
                       pos.get((gx, gy - 1), 0), pos.get((gx, gy + 1), 0)))

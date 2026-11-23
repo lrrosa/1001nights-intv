@@ -876,6 +876,13 @@ DT_PLATE: PROC
         MVII    #C_PLATE, R0
         MVII    #1, R2
         CALL    CARDC
+        MVII    #C_PLATE_TL, R0     ; raised: the slab sticks up into row 2
+        MVII    #2, R1
+        CLRR    R2
+        CALL    CARDC
+        MVII    #C_PLATE_TR, R0
+        MVII    #1, R2
+        CALL    CARDC
         PULR    R7
         ENDP
 
@@ -1034,13 +1041,19 @@ DRAW_DECO: PROC
         MVII    #COL_PBACK, R3
         CALL    CARDC
         PULR    R7
-@@patch: MVII   #C_DECO_A, R0
+@@patch: MVII   #COL_BACK, R3   ; bare bricks: half-toned stones (DECO_A = J, B = N)
+        MVII    #C_DECO_A, R0
         MVII    #1, R1
         CLRR    R2
-        MVII    #COL_BACK, R3
+        CALL    CARDC
+        MVII    #C_DECO_B, R0
+        MVII    #1, R2
         CALL    CARDC
         MVII    #C_DECO_B, R0
         MVII    #2, R1
+        CLRR    R2
+        CALL    CARDC
+        MVII    #C_DECO_A, R0
         MVII    #1, R2
         CALL    CARDC
         PULR    R7
