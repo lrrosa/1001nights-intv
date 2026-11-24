@@ -3,7 +3,7 @@
 TFONT_N     EQU 15
 TFONT:
         DECLE   $1838, $1818, $FF18, $00FF   ; 1
-        DECLE   $3C00, $6666, $FF3C, $00FF   ; 0
+        DECLE   $663C, $6666, $FF3C, $00FF   ; 0
         DECLE   $0000, $0300, $FE03, $00FC   ; ~
         DECLE   $0000, $667C, $FF66, $00FF   ; n
         DECLE   $0018, $1818, $FF18, $00FF   ; i

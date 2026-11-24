@@ -119,9 +119,11 @@ TITLE_SCREEN: PROC
         MVII    #STACK, R6
         CALL    SCREEN_PREP
         CALL    VID_OFF
-        MVII    #COPY_BMP, R1       ; (c) sign into a theme slot; every
-        MVII    #GRAM + TH_FIRST*8, R4 ; level reloads the theme slots
+        MVII    #COPY_BMP, R1       ; (c) sign and apostrophe into theme
+        MVII    #GRAM + TH_FIRST*8, R4 ; slots; every level reloads them
         CALL    UPL4
+        MVII    #APOS_BMP, R1       ; (the GROM one is slanted like an
+        CALL    UPL4                ; acute accent)
         CLRR    R0                  ; no sprite frame upload may follow:
         MVO     R0, PENDF           ; the title font lives in the sprite cards
         MVII    #TFONT, R1
@@ -138,7 +140,11 @@ TITLE_SCREEN: PROC
         MVII    #TH_FIRST, R0        ; the (c) card
         MVII    #CTAN, R1
         CALL    MKCARD
-        MVO     R0, BACKTAB + 200   ; row 10, col 0: before "L. R. da Rosa 2026"
+        MVO     R0, BACKTAB + 201   ; row 10, col 1: before "L.R. da Rosa '26"
+        MVII    #TH_FIRST + 1, R0    ; the apostrophe of '26
+        MVII    #CTAN, R1
+        CALL    MKCARD
+        MVO     R0, BACKTAB + 216
         CALL    VID_ON
         MVII    #TUNE_TITLE, R0
         CALL    PLAY_MUSIC
@@ -191,6 +197,8 @@ PRINT_TITLE: PROC
 
 COPY_BMP:                          ; (c): ..####.. .#....#. #..###.# #.##...#
         DECLE   $423C, $B19D, $9DB1, $3C42
+APOS_BMP:                          ; ': ...##... ...##... ....#... ...#....
+        DECLE   $1818, $1008, $0000, $0000
 
 ;; LEVEL_INTRO -- "LEVEL n" and the level's name
 LEVEL_INTRO: PROC
