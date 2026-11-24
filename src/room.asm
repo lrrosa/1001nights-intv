@@ -867,23 +867,33 @@ DT_PLATE: PROC
         TSTR    R0
         BEQ     @@up
         CALL    DRAW_BAND           ; pressed: flat floor
-        PULR    R7
-@@up:   MVII    #C_PLATE, R0
-        MVII    #3, R1
+        MVII    #C_FLOOR_M, R0      ; ... joined to the floor on its right
+        B       @@nb
+@@up:   MVII    #C_PLATE_LS, R0     ; raised: a piece of floor 1 px higher,
+        MVII    #3, R1              ; cut off by slanted seams
         CLRR    R2
         MVII    #COL_FLOOR, R3
         CALL    CARDC
-        MVII    #C_PLATE, R0
+        MVII    #C_PLATE_M, R0
         MVII    #1, R2
         CALL    CARDC
-        MVII    #C_PLATE_TL, R0     ; raised: the slab sticks up into row 2
-        MVII    #2, R1
-        CLRR    R2
+        MVII    #C_PLATE_RS, R0
+        ; first card of the right neighbour, when it is plain floor (other
+        ; tiles get the seam from DRAW_BAND when the room is drawn)
+@@nb:   MVI     TMP8+4, R1
+        CMPI    #9, R1
+        BGE     @@x
+        MVI     TMP8+6, R1
+        ADDI    #ROOMT + 1, R1
+        MVI@    R1, R1
+        ANDI    #15, R1
+        CMPI    #T_FLOOR, R1
+        BNEQ    @@x
+        MVII    #3, R1
+        MVII    #2, R2
+        MVII    #COL_FLOOR, R3
         CALL    CARDC
-        MVII    #C_PLATE_TR, R0
-        MVII    #1, R2
-        CALL    CARDC
-        PULR    R7
+@@x:    PULR    R7
         ENDP
 
 DT_POTION: PROC
@@ -1002,11 +1012,24 @@ DRAW_BAND: PROC
         ADDI    #ROOMT - 1, R1
         MVI@    R1, R1              ; left neighbour
         ANDI    #15, R1
+        CMPI    #T_PLATE, R1
+        BEQ     @@pl
+        CMPI    #T_DROP, R1
+        BEQ     @@pl
+        CMPI    #T_WALL, R1         ; against a wall: the band runs on under
+        BEQ     @@m                 ; the wall's side face (no slanted end)
         ADDI    #BANDTAB, R1
         MVI@    R1, R1
         TSTR    R1
         BNEQ    @@m
         MVII    #C_FLOOR_LE, R0
+        B       @@m
+@@pl:   MVI     TMP8+6, R1          ; a raised plate: seam from its end
+        ADDI    #TANIM - 1, R1
+        MVI@    R1, R1
+        TSTR    R1
+        BNEQ    @@m                 ; pressed: plain floor
+        MVII    #C_PLATE_RS, R0
 @@m:    MVII    #3, R1
         CLRR    R2
         MVII    #COL_FLOOR, R3
@@ -1041,22 +1064,7 @@ DRAW_DECO: PROC
         MVII    #COL_PBACK, R3
         CALL    CARDC
         PULR    R7
-@@patch: MVII   #COL_BACK, R3   ; bare bricks: half-toned stones (DECO_A = J, B = N)
-        MVII    #C_DECO_A, R0
-        MVII    #1, R1
-        CLRR    R2
-        CALL    CARDC
-        MVII    #C_DECO_B, R0
-        MVII    #1, R2
-        CALL    CARDC
-        MVII    #C_DECO_B, R0
-        MVII    #2, R1
-        CLRR    R2
-        CALL    CARDC
-        MVII    #C_DECO_A, R0
-        MVII    #1, R2
-        CALL    CARDC
-        PULR    R7
+@@patch:                        ; bare bricks (dungeon): same 2x2 layout
 @@win:  MVII    #COL_BACK, R3
         MVII    #C_DECO_A, R0
         MVII    #1, R1

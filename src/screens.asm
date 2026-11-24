@@ -122,10 +122,19 @@ TITLE_SCREEN: PROC
         MVII    #COPY_BMP, R1       ; (c) sign into a theme slot; every
         MVII    #GRAM + TH_FIRST*8, R4 ; level reloads the theme slots
         CALL    UPL4
+        CLRR    R0                  ; no sprite frame upload may follow:
+        MVO     R0, PENDF           ; the title font lives in the sprite cards
+        MVII    #TFONT, R1
+        MVII    #GRAM, R4
+        MVII    #TFONT_N, R2
+@@font: CALL    UPL4
+        DECR    R2
+        BNEQ    @@font
         CALL    DECOR
         CALL    TORCHES
         MVII    #TXT_TITLE, R1
         CALL    PRINT_BLOCK
+        CALL    PRINT_TITLE
         MVII    #TH_FIRST, R0        ; the (c) card
         MVII    #CTAN, R1
         CALL    MKCARD
@@ -151,7 +160,36 @@ TITLE_SCREEN: PROC
         B       GAME_NEW
         ENDP
 
-COPY_BMP:                           ; (c): ..####.. .#....#. #..###.# #.##...#
+;; PRINT_TITLE -- the game's name in the title font (TTL_TEXT, GRAM cards 0..)
+PRINT_TITLE: PROC
+        PSHR    R5
+        MVII    #TTL_TEXT, R1
+@@l:    MVI@    R1, R0              ; BACKTAB offset (-1 = end)
+        INCR    R1
+        TSTR    R0
+        BMI     @@x
+        ADDI    #BACKTAB, R0
+        MOVR    R0, R4
+        MVI@    R1, R3              ; colour
+        INCR    R1
+@@c:    MVI@    R1, R0              ; glyph (-1 = end of line, $40 = blank)
+        INCR    R1
+        TSTR    R0
+        BMI     @@l
+        CMPI    #$40, R0
+        BNEQ    @@g
+        CLRR    R0
+        B       @@put
+@@g:    PSHR    R1
+        MOVR    R3, R1
+        CALL    MKCARD              ; uses R2
+        PULR    R1
+@@put:  MVO@    R0, R4
+        B       @@c
+@@x:    PULR    R7
+        ENDP
+
+COPY_BMP:                          ; (c): ..####.. .#....#. #..###.# #.##...#
         DECLE   $423C, $B19D, $9DB1, $3C42
 
 ;; LEVEL_INTRO -- "LEVEL n" and the level's name

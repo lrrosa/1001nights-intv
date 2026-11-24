@@ -54,7 +54,7 @@ def render_room(room, theme="dungeon", status=None):
                 if t == '~':
                     put(R + 3, C, "LOOSE", th["floor"]); put(R + 3, C + 1, "LOOSE", th["floor"])
                 elif t == 'P' or t == 'D':
-                    put(R + 3, C, "PLATE", th["floor"]); put(R + 3, C + 1, "PLATE", th["floor"])
+                    put(R + 3, C, "PLATE_LS", th["floor"]); put(R + 3, C + 1, "PLATE_M", th["floor"])
                 elif t == 'r':
                     put(R + 3, C, "DEBRIS", th["floor"]); put(R + 3, C + 1, "DEBRIS", th["floor"])
                 else:

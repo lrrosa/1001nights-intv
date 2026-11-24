@@ -107,11 +107,18 @@ GATES_TICK: PROC
         SWAP    R0
         ANDI    #$FF, R0
         CMP     ROOM, R0
-        BNEQ    @@next
+        BNEQ    @@far
         MVI     TMP16+2, R0
         ANDI    #$FF, R0
         CALL    RENDER_TILE
-        MVI     SLCLK, R0
+        B       @@snd
+@@far:  MVI     OBJIDX, R1          ; out of sight: an opening gate is
+        ADDI    #GATEST, R1         ; still heard
+        MVI@    R1, R0
+        ANDI    #G_MODEMASK, R0
+        CMPI    #G_OPENING, R0
+        BNEQ    @@next
+@@snd:  MVI     SLCLK, R0
         ANDI    #3, R0
         BNEQ    @@next
         MVII    #S_GATE, R0

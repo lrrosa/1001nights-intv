@@ -586,6 +586,7 @@ SEXT8:  PROC
 ;; ======================================================================== ;;
         ORG     $C040
         INCLUDE "gfx_bg.asm"
+        INCLUDE "gfx_font.asm"
         INCLUDE "gfx_spr.asm"
         INCLUDE "text.asm"
         INCLUDE "levels.asm"

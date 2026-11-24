@@ -32,34 +32,7 @@ def _band_rend():
     return "\n".join(rows)
 
 
-def _plate(part, x0):
-    """raised pressure plate: a striped slab whose flat top stands 4 px above
-    the floor band, with long ramps (2 px per row).  part 0 = top card (row
-    above the floor), part 1 = floor-row card (shared by both halves)."""
-    rows = []
-    for r in range(12):
-        e = (4, 4, 2, 0)[r] if r < 4 else 0
-        line = ""
-        for x in range(16):
-            if r == 0:
-                on = False
-            elif r >= 8:                    # the floor under the slab
-                on = r == 11 or x % 2 == 0
-            elif r == 1:                    # flat top
-                on = e <= x <= 14 - e
-            elif r < 4:                     # ramps
-                on = x in (e, e + 1, 13 - e, 14 - e) or (e < x < 14 - e and x % 2 == 0)
-            else:                           # sides and bottom edge
-                on = r == 7 or x % 2 == 0
-            line += "#" if on else "."
-        rows.append(line[x0:x0 + 8])
-    if part == 0:
-        return "\n".join(["........"] * 4 + rows[0:4])
-    return "\n".join(rows[4:12])
-
-
-CARDS = [
-("FLOOR_M", """
+_FLOOR_M = """
 ........
 #.#.#.#.
 #.#.#.#.
@@ -68,7 +41,36 @@ CARDS = [
 #.#.#.#.
 #.#.#.#.
 ########
-"""),
+"""
+
+
+def _up(art):
+    """a floor piece raised by one pixel"""
+    rows = art.strip("\n").split("\n")
+    return rows[1:] + ["........"]
+
+
+def _overlay(a, b):
+    return "\n".join("".join("#" if "#" in (p, q) else "." for p, q in zip(ra, rb))
+                     for ra, rb in zip(a, b))
+
+
+def _plate_cards():
+    """pressure plate: a piece of floor band one pixel higher than the floor,
+    cut off from it by a slanted seam on each side (the band's own end
+    pieces, as at the edge of a gap).  LS = floor end + raised start,
+    M = raised middle, RS = raised end + floor start (drawn in the tile to
+    the right of the plate)."""
+    le = _band_lend().split("\n")
+    re_ = _band_rend().split("\n")
+    start = [".." + r[:6] for r in _up(_band_lend())]   # 1 px gap after the floor end
+    return (_overlay(re_, start),
+            "\n".join(_up(_FLOOR_M)),
+            _overlay(_up(_band_rend()), le))
+
+
+CARDS = [
+("FLOOR_M", _FLOOR_M),
 ("FLOOR_LE", _band_lend()),
 ("FLOOR_RE", _band_rend()),
 ("WALL_J", """
@@ -111,9 +113,9 @@ CARDS = [
 ###.####
 ........
 """),
-("PLATE_TL", _plate(0, 0)),
-("PLATE_TR", _plate(0, 8)),
-("PLATE", _plate(1, 0)),
+("PLATE_LS", _plate_cards()[0]),
+("PLATE_M", _plate_cards()[1]),
+("PLATE_RS", _plate_cards()[2]),
 ("DEBRIS", """
 .#...##.
 ###.####
@@ -267,26 +269,6 @@ CARDS = [
 ##......
 #.......
 """),
-("ARCH_L", """
-.......#
-.....###
-...##...
-..#.....
-.#......
-.#......
-#.......
-#.......
-"""),
-("ARCH_R", """
-#.......
-###.....
-...##...
-.....#..
-......#.
-......#.
-.......#
-.......#
-"""),
 ("PANEL_L", """
 #.#.#.#.
 #.#.#.#.
@@ -367,8 +349,27 @@ CARDS = [
 ........
 ........
 """),
+("ARCH_L", """
+.......#
+.....###
+...##...
+..#.....
+.#......
+.#......
+#.......
+#.......
+"""),
+("ARCH_R", """
+#.......
+###.....
+...##...
+.....#..
+......#.
+......#.
+.......#
+.......#
+"""),
 ]
-
 
 # ---------------------------------------------------------------------------
 # Per-theme cards.  These GRAM slots are reloaded when a level starts, so the
@@ -515,33 +516,35 @@ TART = {
 """,
 }
 TART["SIDE_B"] = _cut(TART["SIDE_O"])
-# bare bricks behind (dungeon): wall stone shapes, outline + half-tone inside
+# bare bricks behind (dungeon): wall stone shapes, outline only
 TART["BK_J"] = """
 ..######
-.#.#.#.#
-.##.#.#.
-.#.#.#.#
-.##.#.#.
-.#.#.#.#
+.#......
+.#......
+.#......
+.#......
+.#......
 ..######
 ........
 """
 TART["BK_N"] = """
 ######..
-.#.#.##.
-#.#.#.#.
-.#.#.##.
-#.#.#.#.
-.#.#.##.
+......#.
+......#.
+......#.
+......#.
+......#.
 ######..
 ........
 """
+# lower course: the same two cards swapped (N, J) -- two half stones, closed
+# only where they face each other
 
 _STONE = dict(PTOP="STONE_TOP", PSHAFT="STONE_SHAFT", PBOT="STONE_SHAFT", PBACK="STONE_BACK",
               WSIDE_E="SIDE_E", WSIDE_O="SIDE_O", WSIDE_B="SIDE_B")
 _WINDOW = dict(DECO_A="WIN_TL", DECO_B="WIN_TR", DECO_C="WIN_BL", DECO_D="WIN_BR")
 THEMES = [   # same order as the level themes: dungeon, palace, tower
-    dict(_STONE, DECO_A="BK_J", DECO_B="BK_N", DECO_C="BK_J", DECO_D="BK_N"),
+    dict(_STONE, DECO_A="BK_J", DECO_B="BK_N", DECO_C="BK_N", DECO_D="BK_J"),
     dict(_STONE, PTOP="PAL_TOP", PSHAFT="PAL_SHAFT", PBOT="PAL_BASE", PBACK="PAL_SHAFT", **_WINDOW),
     dict(_STONE, **_WINDOW),
 ]
