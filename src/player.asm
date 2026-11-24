@@ -361,20 +361,66 @@ AT_EXIT: PROC
         PULR    R7
         ENDP
 
-;; TRY_TAKE -- drink the potion / take the sword under the player
+;; TRY_TAKE -- drink the potion / take the sword under the player, or the
+;;   one touching him in front (then behind).  Flasks are drawn in the left
+;;   half of their tile, so coming from the left the player already stands
+;;   over one while his centre is still in the tile before it.
 TRY_TAKE: PROC
         PSHR    R5
-        CALL    FLOOR_UNDER
-        CMPI    #T_POTION, R0
-        BNEQ    @@n1
-        MVII    #SEQ_DRINK, R0
-        MVO     R0, CUR_SEQ
-        PULR    R7
-@@n1:   CMPI    #T_SWORD, R0
+        CLRR    R0                  ; under the player
+        CALL    TAKE_AT
         BNEQ    @@x
-        MVII    #SEQ_PICKUP, R0
-        MVO     R0, CUR_SEQ
+        CALL    DIRSIGN             ; in front: 7 px ahead
+        MOVR    R0, R1
+        SLL     R0, 2
+        SLL     R0, 1
+        SUBR    R1, R0
+        PSHR    R0
+        CALL    TAKE_AT
+        PULR    R0                  ; (MVI keeps the flags)
+        BNEQ    @@x
+        NEGR    R0                  ; behind
+        CALL    TAKE_AT
 @@x:    PULR    R7
+        ENDP
+
+;; TAKE_AT -- R0 = x offset from CUR_X.  If a potion / sword lies there (in
+;;   this room), step into its tile and start drinking / picking it up.
+;;   Z clear (R0 != 0) if started.
+TAKE_AT: PROC
+        PSHR    R5
+        MOVR    R0, R4
+        ADD     CUR_X, R0
+        CALL    XCOL
+        CMPI    #10, R3             ; unsigned: col < 0 or > 9
+        BC      @@no
+        PSHR    R4
+        PSHR    R3
+        MVI     CUR_ROW, R2
+        CALL    TILEAT
+        PULR    R3
+        PULR    R4
+        MVII    #SEQ_DRINK, R1
+        CMPI    #T_POTION, R0
+        BEQ     @@go
+        MVII    #SEQ_PICKUP, R1
+        CMPI    #T_SWORD, R0
+        BNEQ    @@no
+@@go:   TSTR    R4
+        BEQ     @@set
+        MOVR    R3, R0              ; step into its tile: its near edge
+        SLL     R0, 2
+        SLL     R0, 2
+        TSTR    R4
+        BPL     @@r
+        ADDI    #15, R0
+@@r:    MVO     R0, CUR_X
+@@set:  MVO     R1, CUR_SEQ
+        MVII    #1, R0
+        TSTR    R0
+        PULR    R7
+@@no:   CLRR    R0
+        PULR    R7
         ENDP
 
 ;; PC_DOWN -- climb down a ledge (behind first, then in front) or crouch

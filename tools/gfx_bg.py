@@ -378,7 +378,7 @@ CARDS = [
 # ---------------------------------------------------------------------------
 THEME_SLOTS = ["PTOP", "PSHAFT", "PBOT", "PBACK",       # pillar: front + back
                "WSIDE_E", "WSIDE_O", "WSIDE_B",        # wall shadow (even/odd/bottom row)
-               "DECO_A", "DECO_B", "DECO_C", "DECO_D"] # patch (dungeon) / window
+               "DECO_A", "DECO_B", "DECO_C", "DECO_D"] # patch (dungeon, palace) / window (tower)
 
 
 def _cut(art):
@@ -393,21 +393,21 @@ TART = {
 # mortar lines rising to the right like the slanted floor ends (depth)
 "SIDE_E": """
 ###.###.
-###.##..
+#.#.##..
 ###.#...
 ###..#..
 ###.##..
 ##.###..
-#.####..
+#.##.#..
 .#####..
 """,
 "SIDE_O": """
 ######..
-######..
+##.###..
 #####.#.
 ####.##.
 ###.###.
-##..###.
+##..#.#.
 #.#.###.
 .##.###.
 """,
@@ -545,7 +545,8 @@ _STONE = dict(PTOP="STONE_TOP", PSHAFT="STONE_SHAFT", PBOT="STONE_SHAFT", PBACK=
 _WINDOW = dict(DECO_A="WIN_TL", DECO_B="WIN_TR", DECO_C="WIN_BL", DECO_D="WIN_BR")
 THEMES = [   # same order as the level themes: dungeon, palace, tower
     dict(_STONE, DECO_A="BK_J", DECO_B="BK_N", DECO_C="BK_N", DECO_D="BK_J"),
-    dict(_STONE, PTOP="PAL_TOP", PSHAFT="PAL_SHAFT", PBOT="PAL_BASE", PBACK="PAL_SHAFT", **_WINDOW),
+    dict(_STONE, PTOP="PAL_TOP", PSHAFT="PAL_SHAFT", PBOT="PAL_BASE", PBACK="PAL_SHAFT",
+         DECO_A="BK_J", DECO_B="BK_N", DECO_C="BK_N", DECO_D="BK_J"),
     dict(_STONE, **_WINDOW),
 ]
 

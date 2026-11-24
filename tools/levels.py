@@ -206,9 +206,9 @@ def convert(path, num):
                     if m in DECO:
                         mod = DECO[m]
                         # patch and window share GRAM slots (per-theme cards)
-                        if (m == 'b' and theme != 0) or (m == 'w' and theme == 0):
+                        if (m == 'b' and theme == 2) or (m == 'w' and theme != 2):
                             raise LevelError("%s room %d r%d c%d: '%s' is not available in this theme "
-                                             "(b = dungeon only, w = palace/tower only)" % (path, rn, r, c, m))
+                                             "(b = dungeon/palace only, w = tower only)" % (path, rn, r, c, m))
                     elif m in '@a':
                         if start:
                             raise LevelError("%s: two player starts" % path)
@@ -233,9 +233,10 @@ def convert(path, num):
             raise LevelError("%s: plate in room %d tile %d opens missing gate %X" % (path, rn, idx, gid))
     # links
     links = []
-    # dungeon walls: sprinkle brick patches on plain background tiles so the
-    # rooms do not look empty (fixed pseudo-random choice per level/room)
-    if theme == 0:
+    # dungeon and palace walls: sprinkle brick patches on plain background
+    # tiles so the rooms do not look empty (fixed pseudo-random choice per
+    # level/room)
+    if theme in (0, 1):
         import random
         for ri, tl in enumerate(tiles):
             rnd = random.Random(num * 1009 + ri * 37)

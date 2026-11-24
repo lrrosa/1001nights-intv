@@ -24,6 +24,7 @@ BAND = {T.T_EMPTY: 0, T.T_FLOOR: 1, T.T_WALL: 0, T.T_PILLAR: 1, T.T_LOOSE: 1,
         T.T_SPIKES: 1, T.T_GATE: 1, T.T_PLATE: 1, T.T_DROP: 1, T.T_POTION: 1,
         T.T_SWORD: 1, T.T_SLICER: 1, T.T_EXIT: 1, T.T_DEBRIS: 1}
 VOID = -1
+TIMED = 20        # moves a raised gate (0-7) stays passable after its plate
 
 
 class World:
@@ -80,6 +81,10 @@ class World:
     def open_(self, R, C):
         return self.ty(R, C) == T.T_EMPTY
 
+    def over(self, R, C):
+        """can be flown over by a jump: a gap or any floor that does not block"""
+        return self.open_(R, C) or self.enterable(R, C)
+
     def enterable(self, R, C):
         t = self.ty(R, C)
         if t == VOID or t == T.T_WALL:
@@ -110,6 +115,24 @@ class World:
     def spikes(self, R, C):
         return self.ty(R, C) == T.T_SPIKES
 
+    def fall(self, R, C, how):
+        """falling down the empty column C from row R"""
+        if not self.open_(R, C):
+            return
+        before = set(self.gate_falls)
+        r2 = self.land(R, C)
+        if isinstance(r2, tuple) and self.ty(r2[1], C) == T.T_EXIT:
+            # the player jumping down in front of an exit door is harmless
+            # (the exit tile is plain floor for the player)
+            self.gate_falls = before
+            r2 = r2[1]
+        if isinstance(r2, int) and not self.spikes(r2, C):
+            k = r2 - R
+            if k <= 2:
+                yield r2, C, 0, '%s%d' % (how, k)
+            elif k == 3:
+                yield r2, C, 1, '%s%d' % (how, k)
+
     def moves(self, R, C):
         """yield (R2, C2, damage, how).  Landing on spikes (jump or fall)
         kills, walking onto them with careful steps does not."""
@@ -117,13 +140,25 @@ class World:
             n = (R, C + d)
             if self.stand(*n):
                 yield R, C + d, 0, 'walk'
-            if self.open_(*n):
-                # standing jump over one gap
+            # jumps fly over gaps and over floor alike (that is how a drop
+            # plate or a crumbling tile is skipped)
+            if self.over(*n):
+                # standing jump over one tile
                 if self.stand(R, C + 2 * d) and not self.spikes(R, C + 2 * d):
                     yield R, C + 2 * d, 0, 'jump'
-                # running jump over two gaps (needs a run-up tile behind)
-                if self.open_(R, C + 2 * d) and self.stand(R, C + 3 * d)                         and not self.spikes(R, C + 3 * d) and self.stand(R, C - d):
-                    yield R, C + 3 * d, 0, 'runjump'
+                else:
+                    # ... or into a hole (a way to skip a plate on the edge)
+                    for m in self.fall(R, C + 2 * d, 'jumpfall'):
+                        yield m
+                # running jump over two tiles (needs a run-up tile behind)
+                if self.over(R, C + 2 * d) and self.stand(R, C - d):
+                    if self.stand(R, C + 3 * d):
+                        if not self.spikes(R, C + 3 * d):
+                            yield R, C + 3 * d, 0, 'runjump'
+                    else:
+                        for m in self.fall(R, C + 3 * d, 'runfall'):
+                            yield m
+            if self.open_(*n):
                 # off the edge (hanging first)
                 r2 = self.land(R, C + d)
                 if isinstance(r2, int) and not self.spikes(r2, C + d):
@@ -183,31 +218,101 @@ def check(path, num):
         if gid not in w.exit_ids and w.ty(R - 1, C) == T.T_EMPTY:
             problems.append("gate %X at %s can be jumped over from above (put a wall there)"
                             % (gid, where((R, C))))
-    # ---- gate iteration
-    opened = []
-    while True:
-        seen = w.explore(start)
-        changed = False
-        for p in seen:
-            t = w.raw(*p)
-            if t & 15 == T.T_PLATE:
-                gid = t >> 4
-                if not w.gate_open[gid]:
-                    w.gate_open[gid] = True
-                    opened.append(gid)
-                    changed = True
-        if not changed:
-            break
+    # ---- state search: (place, gates open right now).  Gates 8-F and exit
+    # doors stay open once raised; a drop plate slams its gate; gates 0-7
+    # open only for a while, so a raise plate gives a timed run of
+    # TIMED moves with its gate open (and the gate is shut afterwards).
+    S0 = frozenset(g for g, (rn_, i_, op, t_) in L["gates"].items() if op)
+    perm = lambda g: g >= 8 or g in w.exit_ids
     exits = [p for p, gid in w.gates.items() if gid in w.exit_ids]
-    ok = any(e in seen and w.gate_open[w.gates[e]] for e in exits)
-    # ---- soft locks: reachable places that cannot reach the exit
-    locks = []
+
+    def set_open(S):
+        for g in w.gate_open:
+            w.gate_open[g] = g in S
+
+    def event(p):
+        t = w.raw(*p)
+        if t == VOID or t & 15 not in (T.T_PLATE, T.T_DROP):
+            return None
+        return t & 15, t >> 4
+
+    def enter(q, S):
+        e = event(q)
+        if e is None:
+            return S
+        ty, g = e
+        if ty == T.T_PLATE:
+            return S | {g} if perm(g) else S - {g}
+        return S if perm(g) else S - {g}
+
+    def edges(st):
+        p, S = st
+        set_open(S)
+        out = [(q, enter(q, S)) for R2, C2, dmg, how in list(w.moves(*p))
+               if dmg < 9 for q in [(R2, C2)]]
+        e = event(p)
+        if e and e[0] == T.T_PLATE and not perm(e[1]):
+            g = e[1]
+            set_open(S | {g})
+            gpos = [q for q, i in w.gates.items() if i == g]
+            dist = {p: 0}
+            dq = deque([p])
+            while dq:
+                a = dq.popleft()
+                if dist[a] >= TIMED or (a != p and event(a)):
+                    continue
+                for R2, C2, dmg, how in list(w.moves(*a)):
+                    q = (R2, C2)
+                    if dmg < 9 and q not in dist:
+                        dist[q] = dist[a] + 1
+                        dq.append(q)
+            out += [(q, enter(q, S - {g})) for q in dist if q != p and q not in gpos]
+        return out
+
+    st0 = (start, S0)
+    graph = {}
+    q = deque([st0])
+    graph[st0] = None
+    while q:
+        st = q.popleft()
+        graph[st] = edges(st)
+        for nx in graph[st]:
+            if nx not in graph:
+                graph[nx] = None
+                q.append(nx)
+    goal = [st for st in graph if st[0] in exits and w.gates[st[0]] in st[1]]
+    ok = bool(goal)
+    seen = {}
+    for p, S in graph:
+        seen[p] = 0
+    # gates that can be opened at some point (for the reports below)
+    U = set(S0)
+    for p, S in graph:
+        U |= S
+        e = event(p)
+        if e and e[0] == T.T_PLATE:
+            U.add(e[1])
+    opened = sorted(U - S0)
+    set_open(U)
+    # ---- soft locks: reachable states from where the exit can no longer
+    # be reached (a plate left behind, a drop you cannot climb back...)
+    locks = {}
     if ok:
-        ex = [e for e in exits if e in seen][0]
-        for p in seen:
-            s2 = w.explore(p)
-            if ex not in s2:
-                locks.append(p)
+        back = {}
+        for st, nx in graph.items():
+            for n in nx:
+                back.setdefault(n, []).append(st)
+        good = set(goal)
+        q = deque(goal)
+        while q:
+            st = q.popleft()
+            for b in back.get(st, ()):
+                if b not in good:
+                    good.add(b)
+                    q.append(b)
+        for st in graph:
+            if st not in good:
+                locks.setdefault(st[0], st[1])
     locks2 = []
     # damaging drops on the way
     hurts = set()
@@ -248,6 +353,8 @@ def check(path, num):
     print("level %2d %-22s rooms=%2d  exit %s  reach=%d  opened gates=%s" %
           (num, L["name"], len(L["rooms"]), "OK" if ok else "UNREACHABLE", len(seen),
            ",".join("%X" % g for g in opened) or "-"))
+    if not ok:
+        print("   ! the exit cannot be reached")
     for p in problems:
         if p:
             print("   !", p)
@@ -255,10 +362,12 @@ def check(path, num):
         print("   route:", " ".join(str(r) for r in route),
               "  guards in:", " ".join(str(i + 1) for i, g in enumerate(L["guards"]) if g) or "-")
     if locks:
-        rooms = sorted(set(where(p).split(" r")[0] for p in locks))
-        print("   soft-locks at %d places: %s" % (len(locks), ", ".join(rooms)))
+        rooms = sorted(set(where(p).split(" r")[0] for p in locks),
+                       key=lambda r: int(r.split()[1]))
+        print("   ! SOFT-LOCK: stuck for good at %d places: %s" % (len(locks), ", ".join(rooms)))
         for p in sorted(locks)[:6]:
-            print("      ", where(p))
+            S = locks[p]
+            print("      %s  (gates open: %s)" % (where(p), ",".join("%X" % g for g in sorted(S)) or "none"))
     for (a, b, how) in sorted(hurts)[:8]:
         print("   hurt: %s -> %s (%s)" % (where(a), where(b), how))
     # loose floors: once fallen they are gone -- can that strand the player?
