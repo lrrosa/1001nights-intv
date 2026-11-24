@@ -1,0 +1,50 @@
+r 1500000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 600000
+r 576000
+vs
+e {DBG_IN} 10
+r 4800
+e {DBG_IN} 0
+r 432000
+vs
+e {DBG_IN} 10
+r 4800
+e {DBG_IN} 0
+r 432000
+vs
+e {DBG_IN} 10
+r 4800
+e {DBG_IN} 0
+r 432000
+vs
+e {DBG_IN} 10
+r 4800
+e {DBG_IN} 0
+r 720000
+vs
+e {DBG_IN} 1
+r 192000
+e {DBG_IN} 0
+r 96000
+vs
+m {PL16} 2
+m {PL8} 8

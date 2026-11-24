@@ -33,6 +33,9 @@ def main():
     rom = os.path.join(BUILD, "nights.bin")
     cmd = [exe, "-a0", "-r0", "-d", "--script=dbg.scr",
            "-e", os.path.join(ROOT, "..", "exec.bin"), "-g", os.path.join(ROOT, "..", "grom.bin"), rom]
+    # extra jzIntv options, e.g. JZ_EXTRA=--rand-mem (RAM filled with noise
+    # at power-on, like real hardware: catches variables never initialised)
+    cmd[1:1] = os.environ.get("JZ_EXTRA", "").split()
     r = subprocess.run(cmd, cwd=work, capture_output=True, text=True, timeout=300)
     open(os.path.join(BUILD, prefix + "_log.txt"), "w").write(r.stdout + r.stderr)
     shots = sorted(glob.glob(os.path.join(work, "shot*.gif")))

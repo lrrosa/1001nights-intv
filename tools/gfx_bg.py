@@ -417,23 +417,27 @@ TART = {
 # dungeon / tower pillar: stone blocks with a dotted side face
 "STONE_TOP": """
 #######.
-.###....
-#####.#.
-#.###...
-#####.#.
-#####...
-.###..#.
-......#.
+.#####..
+.#####..
+#######.
+#######.
+#######.
+#######.
+.#####..
 """,
+# solid inside the silhouette so the character standing behind never shows
+# through (MOB priority is per 8-px column and every 0 pixel lets the
+# sprite in): no dots, no mortar line across the stone -- the blocks are
+# set apart by bevelled corners, a 1-px notch on both edges at each joint
 "STONE_SHAFT": """
-.###....
-#####.#.
-#####...
-#####.#.
-#.###...
-#####.#.
-.###....
-......#.
+.#####..
+#######.
+#######.
+#######.
+#######.
+#######.
+#######.
+.#####..
 """,
 "STONE_BACK": """
 .###....
@@ -450,13 +454,24 @@ TART = {
 ########
 .######.
 ..####..
-..#.##..
-..#.##..
-..#.##..
-..#.##..
-..#.##..
+..####..
+..####..
+..####..
+..####..
+..####..
 """,
 "PAL_SHAFT": """
+..####..
+..####..
+..####..
+..####..
+..####..
+..####..
+..####..
+..####..
+""",
+# fluted shaft for the back strip (nothing behind it, so the groove is free)
+"PAL_FLUTE": """
 ..#.##..
 ..#.##..
 ..#.##..
@@ -467,10 +482,10 @@ TART = {
 ..#.##..
 """,
 "PAL_BASE": """
-..#.##..
-..#.##..
-..#.##..
-..#.##..
+..####..
+..####..
+..####..
+..####..
 .######.
 ..####..
 .######.
@@ -548,7 +563,7 @@ _STONE = dict(PTOP="STONE_TOP", PSHAFT="STONE_SHAFT", PBOT="STONE_SHAFT", PBACK=
 _WINDOW = dict(DECO_A="WIN_TL", DECO_B="WIN_TR", DECO_C="WIN_BL", DECO_D="WIN_BR")
 THEMES = [   # same order as the level themes: dungeon, palace, tower
     dict(_STONE, DECO_A="BK_J", DECO_B="BK_N", DECO_C="BK_N", DECO_D="BK_J"),
-    dict(_STONE, PTOP="PAL_TOP", PSHAFT="PAL_SHAFT", PBOT="PAL_BASE", PBACK="PAL_SHAFT",
+    dict(_STONE, PTOP="PAL_TOP", PSHAFT="PAL_SHAFT", PBOT="PAL_BASE", PBACK="PAL_FLUTE",
          DECO_A="BK_J", DECO_B="BK_N", DECO_C="BK_N", DECO_D="BK_J"),
     dict(_STONE, **_WINDOW),
 ]

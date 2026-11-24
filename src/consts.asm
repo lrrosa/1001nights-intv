@@ -150,7 +150,10 @@ G_PERM      EQU     $A0
 G_MODEMASK  EQU     $E0
 G_POSMASK   EQU     $1F
 GATE_CLOSED EQU     24
-GATE_WAIT   EQU     120     ; ticks a raised gate stays open (6 s)
+LOOSE_DELAY EQU     15      ; ticks a loose floor shakes before it falls (0.75 s)
+GATE_WAIT   EQU     80      ; ticks a raised gate stays open (4 s); then it
+                            ; creeps down for 7.2 s (passable for the
+                            ; first 3.6 s): about the same 8 s window
 
 ; ---- input bits -----------------------------------------------------------
 K_RIGHT     EQU     $01

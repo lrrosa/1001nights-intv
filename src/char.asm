@@ -518,8 +518,15 @@ DO_FALL: PROC
 
 ;; TRY_CATCH -- grab a ledge while falling.  Hands are 25 px above feet.
 ;;   The ledge is in row CUR_ROW-1, in the column in front.
+;;   Only early in a fall: the ledge may be at most one row under the row
+;;   the fall started from (later the speed is too high to hold on).
 TRY_CATCH: PROC
         PSHR    R5
+        MVI     CUR_ROW, R0
+        ADDI    #8, R0
+        SUB     CUR_FALLR, R0       ; rows fallen so far
+        CMPI    #2, R0
+        BGT     @@no
         MVI     CUR_ROW, R2
         DECR    R2
         CALL    FLOORY              ; ledge line

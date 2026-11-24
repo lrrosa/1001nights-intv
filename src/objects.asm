@@ -74,9 +74,13 @@ GATES_TICK: PROC
         BNEQ    @@st
         MVII    #G_CLOSING, R0
         B       @@st
-@@close: MVI    SLCLK, R4
-        ANDI    #1, R4
-        BEQ     @@st
+@@close: MVI    SLCLK, R4          ; creeps down: one step every 6 ticks
+@@c6:   CMPI    #6, R4              ; (SLCLK runs 0..29, so SLCLK mod 6)
+        BLT     @@c6z
+        SUBI    #6, R4
+        B       @@c6
+@@c6z:  TSTR    R4
+        BNEQ    @@st
         INCR    R2
         CMPI    #GATE_CLOSED, R2
         BLT     @@st
@@ -130,10 +134,7 @@ GATES_TICK: PROC
         ANDI    #3, R0
         BNEQ    @@next
         B       @@play
-@@sc:   MVI     SLCLK, R0           ; closing (moves on odd ticks): slower,
-        ANDI    #7, R0              ; a click every 8 ticks
-        CMPI    #1, R0
-        BNEQ    @@next
+@@sc:   B       @@play              ; closing: a click at every step down
 @@play: MVII    #S_GATE, R0
         CALL    SFX_PLAY
 @@next: MVI     OBJIDX, R0
@@ -239,7 +240,7 @@ TILES_TICK: PROC
         BEQ     @@next
         INCR    R0
         MVO@    R0, R1
-        CMPI    #8, R0
+        CMPI    #LOOSE_DELAY+1, R0  ; shakes LOOSE_DELAY ticks, then gives way
         BGE     @@fall
         MVI     OBJIDX, R0
         CALL    RENDER_TILE
@@ -516,7 +517,7 @@ LOOSE_START: PROC
 LOOSE_KNOCK: PROC
         ADDI    #TANIM, R0
         MOVR    R0, R1
-        MVII    #7, R0
+        MVII    #LOOSE_DELAY, R0
         MVO@    R0, R1
         JR      R5
         ENDP
