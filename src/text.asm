@@ -5,8 +5,8 @@ TXT_TITLE:
         STRING  "A tale of Baghdad", 0
         DECLE   162, 5
         STRING  "PRESS ANY BUTTON", 0
-        DECLE   203, 3
-        STRING  "  LRRosa 2026", 0
+        DECLE   200, 3
+        STRING  "  L. R. da Rosa 2026", 0
         DECLE   -1
 TXT_STORY1:
         DECLE   20, 6

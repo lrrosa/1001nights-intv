@@ -138,7 +138,7 @@ TITLE_SCREEN: PROC
         MVII    #TH_FIRST, R0        ; the (c) card
         MVII    #CTAN, R1
         CALL    MKCARD
-        MVO     R0, BACKTAB + 203   ; row 10, col 3: before "LRRosa 2026"
+        MVO     R0, BACKTAB + 200   ; row 10, col 0: before "L. R. da Rosa 2026"
         CALL    VID_ON
         MVII    #TUNE_TITLE, R0
         CALL    PLAY_MUSIC

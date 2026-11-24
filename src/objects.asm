@@ -357,7 +357,7 @@ TOUCH_TILES: PROC
         CMPI    #A_FALL, R0
         BEQ     @@x
         CMPI    #A_HANG, R0
-        BEQ     @@x
+        BEQ     @@hang
         CMPI    #A_CLIMB, R0
         BEQ     @@x
         CMPI    #A_DEAD, R0
@@ -423,6 +423,35 @@ TOUCH_TILES: PROC
         CALL    SFX_PLAY
         CALL    KILL_CUR
 @@x:    PULR    R7
+
+        ; hanging from a ledge: his weight is on the ledge tile (one row up,
+        ; one column towards where he faces) -- it presses a plate there
+@@hang: CALL    DIRSIGN
+        MOVR    R0, R4
+        MVI     CUR_X, R0
+        CALL    XCOL
+        ADDR    R4, R3
+        CMPI    #10, R3
+        BC      @@x
+        MVI     CUR_ROW, R2
+        DECR    R2
+        CMPI    #3, R2
+        BC      @@x
+        CALL    RC2IDX
+        MVO     R0, OBJIDX
+        ADDI    #ROOMT, R0
+        MOVR    R0, R1
+        MVI@    R1, R0
+        MVO     R0, OBJT
+        ANDI    #15, R0
+        CLRR    R1
+        CMPI    #T_PLATE, R0
+        BEQ     @@hp
+        MVII    #1, R1
+        CMPI    #T_DROP, R0
+        BNEQ    @@x
+@@hp:   CALL    PRESS_PLATE
+        PULR    R7
         ENDP
 
 ;; PRESS_PLATE -- OBJIDX/OBJT = plate tile, R1 = 0 raise / 1 drop plate
