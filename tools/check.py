@@ -212,6 +212,9 @@ def check(path, num):
                 continue
             if t in (T.T_EMPTY,) and w.ty(R + 1, C) == T.T_WALL:
                 problems.append("empty tile above a wall at %s (put a floor there)" % where((R, C)))
+            # the upper jaw of a blade needs something to hang from
+            if t == T.T_SLICER and w.ty(R - 1, C) == T.T_EMPTY:
+                problems.append("blade at %s hangs in the air (put a wall above it)" % where((R, C)))
     # a gate needs a wall or floor above it: through an empty tile a running
     # jump from the row above sails over the bars and falls past the gate
     for (R, C), gid in w.gates.items():
