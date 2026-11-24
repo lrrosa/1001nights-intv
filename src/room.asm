@@ -1016,8 +1016,6 @@ DRAW_BAND: PROC
         BEQ     @@pl
         CMPI    #T_DROP, R1
         BEQ     @@pl
-        CMPI    #T_WALL, R1         ; against a wall: the band runs on under
-        BEQ     @@m                 ; the wall's side face (no slanted end)
         ADDI    #BANDTAB, R1
         MVI@    R1, R1
         TSTR    R1

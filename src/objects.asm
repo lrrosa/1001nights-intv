@@ -111,17 +111,30 @@ GATES_TICK: PROC
         MVI     TMP16+2, R0
         ANDI    #$FF, R0
         CALL    RENDER_TILE
+        CLRR    R3                  ; in sight
         B       @@snd
-@@far:  MVI     OBJIDX, R1          ; out of sight: an opening gate is
-        ADDI    #GATEST, R1         ; still heard
+@@far:  MVII    #1, R3              ; out of sight: still heard while it
+@@snd:  MVI     OBJIDX, R1          ; opens or closes
+        ADDI    #GATEST, R1
         MVI@    R1, R0
         ANDI    #G_MODEMASK, R0
+        CMPI    #G_CLOSING, R0
+        BEQ     @@sc
+        TSTR    R3
+        BEQ     @@so
         CMPI    #G_OPENING, R0
+        BEQ     @@so
+        CMPI    #G_PERM, R0         ; exit doors (and gates 8-F) open for good
         BNEQ    @@next
-@@snd:  MVI     SLCLK, R0
+@@so:   MVI     SLCLK, R0           ; opening: a click every 4 ticks
         ANDI    #3, R0
         BNEQ    @@next
-        MVII    #S_GATE, R0
+        B       @@play
+@@sc:   MVI     SLCLK, R0           ; closing (moves on odd ticks): slower,
+        ANDI    #7, R0              ; a click every 8 ticks
+        CMPI    #1, R0
+        BNEQ    @@next
+@@play: MVII    #S_GATE, R0
         CALL    SFX_PLAY
 @@next: MVI     OBJIDX, R0
         INCR    R0

@@ -505,9 +505,21 @@ EVT_LAND: PROC
 ;; EVT_GRAB -- top of a jump up: grab the ledge in front, or bump the head
 EVT_GRAB: PROC
         PSHR    R5
-        MVI     CUR_X, R0
+        ; up to 6 px under the start of the ledge still counts as standing
+        ; in the open column before it (the slanted end of the band)
+        CALL    DIRSIGN
+        MOVR    R0, R2
+        SLL     R0, 1
+        ADDR    R2, R0
+        SLL     R0, 1               ; +-6
+        NEGR    R0
+        ADD     CUR_X, R0
         CALL    XCOL
-        MVI     CUR_ROW, R2
+        CMPI    #10, R3
+        BNC     @@col
+        MVI     CUR_X, R0           ; would leave the room: no allowance
+        CALL    XCOL
+@@col:  MVI     CUR_ROW, R2
         DECR    R2
         PSHR    R3
         CALL    TILEAT
