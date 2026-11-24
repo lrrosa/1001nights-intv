@@ -71,8 +71,8 @@ BG_CARDS:
         DECLE   $5454, $54FC, $5454, $0000   ; GATE_6
         DECLE   $0000, $1818, $7E24, $3C7E   ; POTION_S
         DECLE   $1818, $4224, $7E7E, $3C7E   ; POTION_B
-        DECLE   $0000, $0000, $4000, $40DF   ; SWORD_L
-        DECLE   $0000, $0000, $0000, $00FE   ; SWORD_R
+        DECLE   $0000, $1000, $FF10, $101F   ; SWORD_L
+        DECLE   $0000, $0100, $F81E, $00E0   ; SWORD_R
         DECLE   $F8F8, $E0E0, $8080, $0000   ; SLC_TO
         DECLE   $FCFC, $FCFC, $FCFC, $FCFC   ; SLC_TC
         DECLE   $0C0C, $383C, $E0F0, $80C0   ; SLC_BO
