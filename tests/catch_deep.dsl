@@ -13,7 +13,7 @@ poke PL16+1 1C
 poke CUR16 4
 poke PL16 4
 wait 4
-hold 1 11
+hold 1 15
 hold 20 1
 poke CUR8+10 6
 poke PL8+10 6

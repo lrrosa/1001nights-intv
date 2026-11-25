@@ -37,7 +37,7 @@ e {CUR16} 4
 e {PL16} 4
 r 19200
 e {DBG_IN} 1
-r 52800
+r 72000
 e {DBG_IN} 20
 r 4800
 e {CUR8+10} 6

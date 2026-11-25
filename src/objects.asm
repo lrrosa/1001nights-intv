@@ -74,11 +74,10 @@ GATES_TICK: PROC
         BNEQ    @@st
         MVII    #G_CLOSING, R0
         B       @@st
-@@close: MVI    SLCLK, R4          ; creeps down: one step every 6 ticks
-@@c6:   CMPI    #6, R4              ; (SLCLK runs 0..29, so SLCLK mod 6)
+@@close: MVI    SLCLK, R4          ; creeps down: one step every 15 ticks
+        CMPI    #15, R4             ; (SLCLK runs 0..29: steps at 0 and 15)
         BLT     @@c6z
-        SUBI    #6, R4
-        B       @@c6
+        SUBI    #15, R4
 @@c6z:  TSTR    R4
         BNEQ    @@st
         INCR    R2

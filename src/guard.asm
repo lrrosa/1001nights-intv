@@ -120,6 +120,9 @@ SPAWN_GUARD: PROC
         MVO     R0, GU8 + O_VX
         MVO     R0, GU8 + O_VY
         MVO     R0, GU8 + O_FLG
+        MVO     R0, GBLKD
+        MVO     R0, GIMPT
+        MVO     R0, GRIPO
         MVII    #10, R0
         MVO     R0, GU8 + O_AIT
         MVII    #1, R0
@@ -160,7 +163,19 @@ GUARD_AI: PROC
         BEQ     @@ready
         PULR    R7
 @@ready:
-        ; player present, alive, same row?
+        ; per-tick bookkeeping: impaired-block timer, one block roll per
+        ; thrust (re-armed once the player is no longer striking)
+        MVI     GIMPT, R0
+        TSTR    R0
+        BEQ     @@i0
+        DECR    R0
+        MVO     R0, GIMPT
+@@i0:   MVI     PL8 + O_ACT, R0
+        CMPI    #A_STRIKE, R0
+        BEQ     @@i1
+        CLRR    R0
+        MVO     R0, GBLKD
+@@i1:   ; player present, alive, same row?
         MVI     PL8 + O_ON, R0
         TSTR    R0
         BEQ     @@x
@@ -191,32 +206,51 @@ GUARD_AI: PROC
 @@ab:   MVO     R1, TMP8+6          ; |d|
         CMPI    #120, R1
         BGE     @@x
-        ; parry an incoming thrust
-        MVI     PL8 + O_ACT, R0
-        CMPI    #A_STRIKE, R0
-        BNEQ    @@np
-        CMPI    #36, R1
-        BGE     @@np
-        CALL    RAND
-        MVI     GSKILL, R1
-        ADDI    #PARRYTAB, R1
-        MVI@    R1, R1
-        CMPR    R1, R0
-        BGE     @@np
-        MVII    #SEQ_PARRY, R0
-        MVO     R0, CUR_SEQ
-        PULR    R7
-@@np:   ; reaction delay
+        ; reaction delay / stunned after a hit: does nothing at all
         MVI     CUR_AIT, R0
         TSTR    R0
         BEQ     @@act
         DECR    R0
         MVO     R0, CUR_AIT
         PULR    R7
-@@act:  MVI     TMP8+6, R1
+@@act:  ; riposte right after a successful block
+        MVI     GRIPO, R0
+        TSTR    R0
+        BEQ     @@nr
+        CLRR    R0
+        MVO     R0, GRIPO
+        CMPI    #28, R1
+        BGT     @@nr
+        MVII    #AI_RESTRIKE, R1
+        CALL    AIROLL
+        BNEQ    @@strike
+@@nr:   ; block the player's thrust: one roll per thrust, weaker just
+        ; after a block
+        MVI     PL8 + O_ACT, R0
+        CMPI    #A_STRIKE, R0
+        BNEQ    @@np
+        MVI     TMP8+6, R1
+        CMPI    #36, R1
+        BGE     @@np
+        MVI     GBLKD, R0
+        TSTR    R0
+        BNEQ    @@np
+        INCR    R0
+        MVO     R0, GBLKD
+        MVII    #AI_BLOCK, R1
+        MVI     GIMPT, R0
+        TSTR    R0
+        BEQ     @@bk
+        MVII    #AI_IMPBLOCK, R1
+@@bk:   CALL    AIROLL
+        BEQ     @@np
+        MVII    #SEQ_PARRY, R0
+        MVO     R0, CUR_SEQ
+        PULR    R7
+@@np:   MVI     TMP8+6, R1
         CMPI    #28, R1
         BLE     @@nadv
-        ; advance if the floor ahead is safe
+        ; advance (a roll per tick) if the floor ahead is safe
         CALL    DIRSIGN
         MOVR    R0, R1
         SLL     R0, 2
@@ -226,6 +260,9 @@ GUARD_AI: PROC
         ADDR    R1, R0
         ADDR    R1, R0              ; 12*dir
         CALL    SAFE_AHEAD
+        BEQ     @@x
+        MVII    #AI_ADVANCE, R1
+        CALL    AIROLL
         BEQ     @@x
         MVII    #SEQ_ADV, R0
         MVO     R0, CUR_SEQ
@@ -251,19 +288,45 @@ GUARD_AI: PROC
         MVO     R0, CUR_SEQ
         PULR    R7
 @@range:
-        CALL    RAND
-        MVI     GSKILL, R1
-        ADDI    #STRIKETAB, R1
-        MVI@    R1, R1
-        CMPR    R1, R0
-        BGE     @@x
+        MVII    #AI_STRIKE, R1
+        CALL    AIROLL
+        BEQ     @@x
+@@strike:
         MVII    #SEQ_GSTRIKE, R0
         MVO     R0, CUR_SEQ
-        MVI     GSKILL, R1
-        ADDI    #DELAYTAB, R1
-        MVI@    R1, R0
-        MVO     R0, CUR_AIT
 @@x:    PULR    R7
+        ENDP
+
+;; AIVAL -- R1 = AI_* field -> R1 = that value for this level's guards
+;;   (uses R0 only)
+AIVAL:  PROC
+        MVI     GSKILL, R0
+        ADDR    R0, R1
+        ADDR    R0, R1
+        ADDR    R0, R1
+        ADDR    R0, R1
+        ADDR    R0, R1
+        ADDR    R0, R1              ; field + 6*skill
+        ADDI    #AITAB, R1
+        MVI@    R1, R1
+        JR      R5
+        ENDP
+
+;; AIROLL -- R1 = AI_* field: roll against it (out of 256).
+;;   R0 = 1 (Z clear) when it comes up; uses R0-R1
+AIROLL: PROC
+        PSHR    R5
+        CALL    AIVAL
+        PSHR    R1
+        CALL    RAND
+        PULR    R1
+        CMPR    R1, R0              ; rand - chance
+        BGE     @@no
+        MVII    #1, R0
+        TSTR    R0
+        PULR    R7
+@@no:   CLRR    R0
+        PULR    R7
         ENDP
 
 ;; SAFE_AHEAD -- R0 = signed x offset; Z clear when the floor there is safe
@@ -292,10 +355,31 @@ SAFE_AHEAD: PROC
         PULR    R7
         ENDP
 
-;          skill:  0    1    2    3    4    5    6    7
-STRIKETAB: DECLE  30,  45,  60,  75,  90, 110, 130, 160
-PARRYTAB:  DECLE  50,  80, 110, 140, 165, 190, 210, 230
-DELAYTAB:  DECLE   9,   8,   7,   6,   5,   4,   3,   2
+;; Guard behaviour per skill (the level's "guard:" value), after the kinds
+;; of guard in the Apple II original.  Chances are out of 256:
+;;   STRIKE, ADVANCE  rolled every tick while in reach / out of reach
+;;                    (the original's per-frame odds at ~12 fps, turned
+;;                    into the same odds per second at our 20 ticks/s)
+;;   BLOCK            rolled once per thrust of the player
+;;   IMPBLOCK         the same, for 7 ticks after a block (off balance)
+;;   RESTRIKE         thrust back at once after a successful block
+;;   REFRACT          ticks a guard stands stunned after being hit
+AI_STRIKE   EQU     0
+AI_RESTRIKE EQU     1
+AI_BLOCK    EQU     2
+AI_IMPBLOCK EQU     3
+AI_ADVANCE  EQU     4
+AI_REFRACT  EQU     5
+GIMP_TICKS  EQU     7
+;            strike restrike block impblock advance refract
+AITAB:  DECLE   48,    0,     0,     0,     256,    33  ; 0 never blocks
+        DECLE   66,    0,   150,    75,     154,    33  ; 1
+        DECLE   48,    5,   200,   100,     154,    33  ; 2
+        DECLE   48,    5,   200,   100,     256,    17  ; 3
+        DECLE   66,   20,   200,   100,     154,    17  ; 4
+        DECLE   31,  175,   256,   145,     256,    17  ; 5 counter-puncher
+        DECLE   38,  150,   256,   175,      66,    17  ; 6 waits for you
+        DECLE   38,  256,   256,   145,     256,    17  ; 7 always ripostes
 
 ;; GUARD_ROOMCHK -- a guard that leaves the room is gone for good
 GUARD_ROOMCHK: PROC
@@ -355,6 +439,14 @@ EVT_STRIKE: PROC
         BNEQ    @@hit
         MVII    #SEQ_BLOCKED, R0
         MVO     R0, CUR_SEQ
+        MVI     CURID, R0
+        TSTR    R0
+        BNEQ    @@pb
+        MVII    #GIMP_TICKS, R0     ; the guard blocked: off balance for a
+        MVO     R0, GIMPT           ; moment, and may thrust right back
+        MVII    #1, R0
+        MVO     R0, GRIPO
+@@pb:
         MVII    #S_CLANG, R0
         CALL    SFX_PLAY
         PULR    R7
@@ -387,7 +479,15 @@ EVT_STRIKE: PROC
         ADDI    #O_SEQ, R1
         MVII    #SEQ_HIT, R0
         MVO@    R0, R1
-        MVII    #S_HIT, R0
+        MVI     CURID, R0
+        TSTR    R0
+        BNEQ    @@nrf
+        MVII    #AI_REFRACT, R1     ; a guard that is hit stays stunned
+        CALL    AIVAL
+        MOVR    R4, R2
+        ADDI    #O_AIT, R2
+        MVO@    R1, R2
+@@nrf:  MVII    #S_HIT, R0
         CALL    SFX_PLAY
         PULR    R7
 @@kill: MOVR    R4, R1

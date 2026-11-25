@@ -1,0 +1,246 @@
+r 1500000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 600000
+e {LEVEL} 0
+e {GSTMR} 0
+e {GSTATE} 2
+r 76800
+e {DBG_IN} 10
+r 4800
+e {DBG_IN} 0
+r 38400
+e {GDEAD} 20
+e {DBG_ROOM} 7
+r 19200
+e {CUR8+5} 0
+e {PL8+5} 0
+e {CUR16+1} 1C
+e {PL16+1} 1C
+e {CUR16} 48
+e {PL16} 48
+e {CUR8+1} 0
+e {PL8+1} 0
+r 19200
+e {DBG_IN} 1
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 1
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 1
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 1
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 1
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 1
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 1
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 1
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 2
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 2
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 2
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 2
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 2
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 2
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 2
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 2
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 2
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 2
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 2
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 2
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 2
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 2
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 2
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 2
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 2
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 2
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 2
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 2
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 2
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 2
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 2
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 2
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 2
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+e {DBG_IN} 2
+r 48000
+m {ROOM} 1
+m {PL16} 2
+m {PL8} 6
+m {GATEST} 2
+vs

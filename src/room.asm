@@ -793,18 +793,22 @@ DT_SPIKES: PROC
         ADDI    #TANIM, R0
         MOVR    R0, R1
         MVI@    R1, R0
-        TSTR    R0
-        BEQ     @@x
-        MVII    #C_SPIKE_HI, R1
-        CMPI    #14, R0             ; first ticks: half out
-        BLT     @@hi
+        MVII    #CWHITE, R3
         MVII    #C_SPIKE_LO, R1
+        TSTR    R0
+        BNEQ    @@out
+        MVII    #CGREY, R3          ; retracted: the tips show dimly in their
+        B       @@hi                ; slots, so the trap can be seen coming
+@@out:  CMPI    #14, R0             ; first ticks: half out
+        BGE     @@hi
+        MVII    #C_SPIKE_HI, R1
 @@hi:   MOVR    R1, R0
         PSHR    R0
+        PSHR    R3
         MVII    #2, R1
         CLRR    R2
-        MVII    #CWHITE, R3
         CALL    CARDK
+        PULR    R3
         PULR    R0
         MVII    #1, R2
         CALL    CARDK

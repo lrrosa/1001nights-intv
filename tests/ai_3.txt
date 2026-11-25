@@ -1,0 +1,107 @@
+r 1500000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 600000
+e {LEVEL} 1
+e {GSTMR} 0
+e {GSTATE} 2
+r 76800
+e {DBG_IN} 10
+r 4800
+e {DBG_IN} 0
+r 38400
+e {HASSWORD} 1
+e {DBG_ROOM} 3
+r 19200
+e {CUR8+5} 2
+e {PL8+5} 2
+e {CUR16+1} 5C
+e {PL16+1} 5C
+e {CUR16} 48
+e {PL16} 48
+e {CUR8+1} 0
+e {PL8+1} 0
+r 19200
+e {GSKILL} 3
+e {GU8+6} 9
+e {GU8+7} 9
+e {PL8+6} 9
+e {PL8+7} 9
+r 57600
+vs
+e {DBG_IN} 20
+r 4800
+e {DBG_IN} 0
+r 33600
+e {DBG_IN} 20
+r 4800
+e {DBG_IN} 0
+r 33600
+e {DBG_IN} 20
+r 4800
+e {DBG_IN} 0
+r 33600
+e {DBG_IN} 20
+r 4800
+e {DBG_IN} 0
+r 33600
+e {DBG_IN} 20
+r 4800
+e {DBG_IN} 0
+r 33600
+e {DBG_IN} 20
+r 4800
+e {DBG_IN} 0
+r 33600
+e {DBG_IN} 20
+r 4800
+e {DBG_IN} 0
+r 33600
+e {DBG_IN} 20
+r 4800
+e {DBG_IN} 0
+r 33600
+e {DBG_IN} 20
+r 4800
+e {DBG_IN} 0
+r 33600
+e {DBG_IN} 20
+r 4800
+e {DBG_IN} 0
+r 33600
+e {DBG_IN} 20
+r 4800
+e {DBG_IN} 0
+r 33600
+e {DBG_IN} 20
+r 4800
+e {DBG_IN} 0
+r 33600
+e {DBG_IN} 20
+r 4800
+e {DBG_IN} 0
+r 33600
+e {DBG_IN} 20
+r 4800
+e {DBG_IN} 0
+r 33600
+vs
+m {PL8} 8
+m {GU8} 8

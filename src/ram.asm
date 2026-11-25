@@ -153,6 +153,9 @@ VAR8    TMP8,     8
 VAR8    CUR_MOVE, 1     ; signed horizontal motion of this tick
 VAR8    GUNDER,   1     ; guard spawn byte of the current room
 VAR8    FIGHTON,  1     ; 1 = a fight is going on in this room
+VAR8    GBLKD,    1     ; guard already rolled its block for this thrust
+VAR8    GIMPT,    1     ; guard off balance after a block (ticks)
+VAR8    GRIPO,    1     ; guard just blocked: may thrust right back
 VAR8    LVLDONE,  1
 VAR8    LVLMAXHP, 1     ; player max HP when the level began (restored on restart)
 VAR8    PAUSED,   1
