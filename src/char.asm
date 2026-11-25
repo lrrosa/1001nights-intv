@@ -448,7 +448,7 @@ DO_FALL: PROC
         ; gravity
         MVI     CUR_VY, R0
         CALL    SEXT8
-        ADDI    #3, R0
+        ADDI    #2, R0              ; gravity: 1 row in 6 ticks (0.3 s)
         MVII    #11, R1             ; terminal speed
         MVI     CURID, R2
         TSTR    R2
