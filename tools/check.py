@@ -26,11 +26,11 @@ BAND = {T.T_EMPTY: 0, T.T_FLOOR: 1, T.T_WALL: 0, T.T_PILLAR: 1, T.T_LOOSE: 1,
         T.T_SWORD: 1, T.T_SLICER: 1, T.T_EXIT: 1, T.T_DEBRIS: 1}
 VOID = -1
 # A raised gate (0-7) stays passable for about TIMED ticks after its plate:
-# 6 to rise past half-way + GATE_WAIT (100) + 12 steps down at one every
+# 6 to rise past half-way + GATE_WAIT (40) + 12 steps down at one every
 # 15 ticks (src/objects.asm).  Moves cost what their sequences take in the
 # game (src/seq.asm, 20 ticks/s); the timed run must fit with MARGIN ticks
 # to spare for a human player.
-TIMED = 6 + 100 + 12 * 15
+TIMED = 6 + 40 + 12 * 15
 MARGIN = 20
 if os.environ.get("TIMED"):
     TIMED = int(os.environ["TIMED"])

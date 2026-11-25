@@ -151,11 +151,11 @@ G_MODEMASK  EQU     $E0
 G_POSMASK   EQU     $1F
 GATE_CLOSED EQU     24
 LOOSE_DELAY EQU     15      ; ticks a loose floor shakes before it falls (0.75 s)
-GATE_WAIT   EQU     100     ; ticks a raised gate stays open (5 s); then it
+GATE_WAIT   EQU     40      ; ticks a raised gate stays open (2 s); then it
                             ; creeps down a step every 15 ticks for 18 s
-                            ; (passable for the first 9 s): ~14 s window.
-                            ; Level 2's run from P1 to G1 takes ~12.5 s
-                            ; at full speed (tests/gaterun2)
+                            ; (passable for the first 9 s): ~11.3 s window.
+                            ; Level 2's run from P1 past G1 takes ~8 s at
+                            ; full speed (tests/gaterun2)
 
 ; ---- input bits -----------------------------------------------------------
 K_RIGHT     EQU     $01
