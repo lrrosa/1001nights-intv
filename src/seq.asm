@@ -40,10 +40,6 @@ SEQ_TURN:
         SFLIP
         SF      FR_TURN, 0, 0
         SF      FR_TURN, 0, 0
-        SF      FR_TURN, 0, 0
-        SF      FR_TURN, 0, 0
-        SF      FR_STAND, 0, 0
-        SF      FR_STAND, 0, 0
         SGOTO   SEQ_STAND
 
 SEQ_BUMP:
@@ -55,31 +51,28 @@ SEQ_BUMP:
         SGOTO   SEQ_STAND
 
 ; ---- running --------------------------------------------------------------
-; paced after the Apple II original (~3 tiles/s, a run-up and a skid with
-; some weight): 2.5 px/tick at full speed, 6 ticks to get going
 SEQ_RUNSTART:
-        SACT    A_RUNSTART
+        SACT    A_RUNSTART          ; gradual run-up (12 px in 5 ticks)
         SF      FR_RS1, 1, 0
-        SF      FR_RS1, 1, 0
+        SF      FR_RS1, 2, 0
         SF      FR_RS2, 2, 0
-        SF      FR_RS2, 2, 0
-        SF      FR_RS3, 2, 0
-        SF      FR_RS3, 2, 0
+        SF      FR_RS2, 3, 0
+        SF      FR_RS3, 3, 0
         SACT    A_RUN
 SEQ_RUN:
-        SF      FR_RUN1, 3, 0
-        SF      FR_RUN2, 2, 0
+        SF      FR_RUN1, 4, 0
+        SF      FR_RUN2, 4, 0
         SSND    S_STEP
-        SF      FR_RUN3, 3, 0
-        SF      FR_RUN4, 2, 0
-        SF      FR_RUN5, 3, 0
-        SF      FR_RUN6, 2, 0
+        SF      FR_RUN3, 4, 0
+        SF      FR_RUN4, 4, 0
+        SF      FR_RUN5, 4, 0
+        SF      FR_RUN6, 4, 0
         SGOTO   SEQ_RUN
 
 SEQ_RUNSTOP:
         SACT    A_BUSY
         SSND    S_STEP
-        SF      FR_STOP1, 2, 0
+        SF      FR_STOP1, 3, 0      ; skid (9 px in 5 ticks)
         SF      FR_STOP1, 2, 0
         SF      FR_STOP2, 2, 0
         SF      FR_STOP2, 1, 0
@@ -91,11 +84,9 @@ SEQ_RUNSTOP:
 SEQ_RUNTURN:
         SACT    A_BUSY
         SSND    S_STEP
-        SF      FR_STOP1, 2, 0
-        SF      FR_STOP1, 2, 0
+        SF      FR_STOP1, 3, 0
         SF      FR_STOP2, 1, 0
         SFLIP
-        SF      FR_TURN, 0, 0
         SF      FR_TURN, 0, 0
         SGOTO   SEQ_RUNSTART
 
@@ -131,9 +122,9 @@ SEQ_SJUMP:                          ; standing jump: 31 px forward
         SACT    A_BUSY
         SF      FR_SJ1, 0, 0
         SF      FR_SJ1, 0, 0
-        SF      FR_SJ2, 2, 0
         SSND    S_JUMP
-        SACT    A_AIR
+        SACT    A_AIR               ; push-off already airborne (edge-safe)
+        SF      FR_SJ2, 2, 0
         SF      FR_SJ3, 6, -5
         SF      FR_JUMPAIR, 6, -3
         SF      FR_JUMPAIR, 6, 0
@@ -148,9 +139,9 @@ SEQ_SJUMP:                          ; standing jump: 31 px forward
 
 SEQ_RJUMP:                          ; running jump: 56 px forward
         SACT    A_BUSY
-        SF      FR_RJ1, 7, 0
         SSND    S_JUMP
-        SACT    A_AIR
+        SACT    A_AIR               ; take-off counts as airborne, so a press
+        SF      FR_RJ1, 7, 0        ; right at the edge still jumps
         SF      FR_RJ2, 7, -4
         SF      FR_RJ2, 7, -4
         SF      FR_RJ3, 7, -2

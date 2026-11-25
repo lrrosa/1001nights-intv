@@ -837,9 +837,7 @@ DT_GATE: PROC
         MVII    #C_GATE_4, R0
         CMPI    #4, R2
         BGE     @@put
-        MVII    #C_GATE_2, R0
-        CMPI    #2, R2
-        BLT     @@next
+        B       @@next              ; under 4 px: nothing (saves a card)
 @@put:  MVII    #1, R2
         MVII    #COL_GATE, R3
         CALL    CARDC
@@ -874,7 +872,19 @@ DT_PLATE: PROC
         MVII    #C_FLOOR_M, R0      ; ... joined to the floor on its right
         B       @@nb
 @@up:   MVII    #C_PLATE_LS, R0     ; raised: a piece of floor 1 px higher,
-        MVII    #3, R1              ; cut off by slanted seams
+        MVI     TMP8+4, R1          ; cut off by slanted seams -- unless
+        TSTR    R1                  ; there is no floor on its left: then
+        BEQ     @@ls                ; it starts the floor (no seam, no
+        MVI     TMP8+6, R1          ; stray end of a floor that is not
+        ADDI    #ROOMT - 1, R1      ; there)
+        MVI@    R1, R1
+        ANDI    #15, R1
+        ADDI    #BANDTAB, R1
+        MVI@    R1, R1
+        TSTR    R1
+        BNEQ    @@ls
+        MVII    #C_FLOOR_LE, R0
+@@ls:   MVII    #3, R1
         CLRR    R2
         MVII    #COL_FLOOR, R3
         CALL    CARDC
@@ -973,35 +983,45 @@ DT_EXIT: PROC
         MVII    #C_ARCH_R, R0
         MVII    #1, R2
         CALL    CARDC
+        ; inside the arch: the door panel while it is down, else a flight
+        ; of stairs going up (upper row: empty | steps, lower row: steps |
+        ; dark under the upper steps)
         CALL    GATEPOS
-        MOVR    R0, R1
-        PSHR    R1
-        MVII    #C_OPEN_L, R0
-        CMPI    #8, R1
-        BLT     @@r1
-        MVII    #C_PANEL_L, R0
-@@r1:   MVO     R0, TMP8+1
-        MVII    #1, R1
-        CLRR    R2
+        PSHR    R0
         MVII    #COL_WALL, R3
-        CALL    CARDC
-        MVI     TMP8+1, R0
-        INCR    R0
-        MVII    #1, R2
-        CALL    CARDC
-        PULR    R1
-        MVII    #C_OPEN_L, R0
-        CMPI    #16, R1
-        BLT     @@r2
+        MVII    #1, R1
+        CMPI    #8, R0
+        BLT     @@o1
         MVII    #C_PANEL_L, R0
-@@r2:   MVO     R0, TMP8+1
-        MVII    #2, R1
         CLRR    R2
         CALL    CARDC
-        MVI     TMP8+1, R0
-        INCR    R0
+        MVII    #C_PANEL_R, R0
         MVII    #1, R2
         CALL    CARDC
+        B       @@row2
+@@o1:   MVII    #C_DOOR_POST, R0
+        CLRR    R2
+        CALL    CARDC
+        MVII    #C_STAIRS_B, R0
+        MVII    #1, R2
+        CALL    CARDC
+@@row2: PULR    R0
+        MVII    #2, R1
+        CMPI    #16, R0
+        BLT     @@o2
+        MVII    #C_PANEL_L, R0
+        CLRR    R2
+        CALL    CARDC
+        MVII    #C_PANEL_R, R0
+        MVII    #1, R2
+        CALL    CARDC
+        PULR    R7
+@@o2:   MVII    #C_STAIRS_A, R0
+        CLRR    R2
+        CALL    CARDC
+        CLRR    R0                  ; dark under the upper flight
+        MVII    #1, R2
+        CALL    PUTC
         PULR    R7
         ENDP
 

@@ -156,16 +156,6 @@ CARDS = [
 .#.#.#..
 ######..
 """),
-("GATE_2", """
-.#.#.#..
-.#.#.#..
-........
-........
-........
-........
-........
-........
-"""),
 ("GATE_4", """
 .#.#.#..
 .#.#.#..
@@ -292,25 +282,40 @@ CARDS = [
 .#.#.#.#
 .#######
 """),
-("OPEN_L", """
+# open exit: a flight of stairs rising inside the doorway, bottom left to
+# top right, each step a slab with a dark seam under it, between the door
+# posts: STAIRS_A (lower-left cell, with the left post) runs on into
+# STAIRS_B (upper-right cell, with the right post); DOOR_POST is the
+# upper-left cell, the lower-right one stays dark (under the stairs)
+("STAIRS_A", """
+#.....##
 #.......
+#...####
 #.......
+#.######
 #.......
-#....###
-#....#..
-#..###..
-#..#....
-####....
+########
+#.......
 """),
-("OPEN_R", """
+("STAIRS_B", """
+......##
 .......#
-.......#
-###....#
-..#....#
-..###..#
-....#..#
 ....####
 .......#
+..######
+.......#
+########
+.......#
+"""),
+("DOOR_POST", """
+#.......
+#.......
+#.......
+#.......
+#.......
+#.......
+#.......
+#.......
 """),
 ("FLAME", """
 ........

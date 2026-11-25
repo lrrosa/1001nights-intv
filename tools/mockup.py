@@ -84,8 +84,8 @@ def render_room(room, theme="dungeon", status=None):
                 put(R, C + 1, "SLC_TO", 7); put(R + 2, C + 1, "SLC_BO", 7)
             elif t == 'E':
                 put(R, C, "ARCH_L", th["wall"]); put(R, C + 1, "ARCH_R", th["wall"])
-                put(R + 1, C, "OPEN_L", th["wall"]); put(R + 1, C + 1, "OPEN_R", th["wall"])
-                put(R + 2, C, "OPEN_L", th["wall"]); put(R + 2, C + 1, "OPEN_R", th["wall"])
+                put(R + 1, C, "DOOR_POST", th["wall"]); put(R + 1, C + 1, "STAIRS_B", th["wall"])
+                put(R + 2, C, "STAIRS_A", th["wall"])
             if m == 't':
                 put(R + 1, C, "FLAME", 10); put(R + 2, C, "TBASE", 11)
             if m == 'w':

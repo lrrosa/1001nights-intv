@@ -13,6 +13,7 @@ construction mistakes (empty tile resting on a wall, guards over pits...).
 usage: python tools/check.py [levelNN.txt ...]
 """
 import os, sys, glob
+import heapq
 from collections import deque
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -24,7 +25,50 @@ BAND = {T.T_EMPTY: 0, T.T_FLOOR: 1, T.T_WALL: 0, T.T_PILLAR: 1, T.T_LOOSE: 1,
         T.T_SPIKES: 1, T.T_GATE: 1, T.T_PLATE: 1, T.T_DROP: 1, T.T_POTION: 1,
         T.T_SWORD: 1, T.T_SLICER: 1, T.T_EXIT: 1, T.T_DEBRIS: 1}
 VOID = -1
-TIMED = 20        # moves a raised gate (0-7) stays passable after its plate
+# A raised gate (0-7) stays passable for about TIMED ticks after its plate:
+# 6 to rise past half-way + GATE_WAIT (100) + 12 steps down at one every
+# 15 ticks (src/objects.asm).  Moves cost what their sequences take in the
+# game (src/seq.asm, 20 ticks/s); the timed run must fit with MARGIN ticks
+# to spare for a human player.
+TIMED = 6 + 100 + 12 * 15
+MARGIN = 20
+if os.environ.get("TIMED"):
+    TIMED = int(os.environ["TIMED"])
+
+
+def fall_ticks(rows, start=0):
+    """ticks to fall rows*32 - start px from rest (gravity 2, terminal 11)"""
+    d, v, t = rows * 32 - start, 0, 0
+    while d > 0:
+        v = min(v + 2, 11)
+        d -= v
+        t += 1
+    return t
+
+
+def land_ticks(k):
+    return 4 if k <= 1 else 8               # SEQ_LANDSOFT / SEQ_LANDHARD
+
+
+def move_cost(how):
+    """game ticks a move of check's kind takes (see World.moves)"""
+    k = int(how[-1]) if how[-1].isdigit() else 0
+    base = how.rstrip("0123456789")
+    if base == "walk":
+        return 4                             # one tile at 4 px/tick
+    if base == "jump":
+        return 11                            # SEQ_SJUMP
+    if base == "runjump":
+        return 8                             # SEQ_RJUMP
+    if base in ("jumpfall", "runfall"):
+        return 8 + fall_ticks(k) + land_ticks(k)   # take-off + flight
+    if base == "drop":                       # climb down, hang, let go
+        return 7 + 2 + fall_ticks(k, 25) + land_ticks(k)
+    if base == "climb":
+        return 8 + 8                         # SEQ_JUMPUP + SEQ_CLIMBUP
+    if base == "loose":
+        return 15 + fall_ticks(k) + land_ticks(k)
+    raise ValueError(how)
 
 
 class World:
@@ -224,7 +268,7 @@ def check(path, num):
     # ---- state search: (place, gates open right now).  Gates 8-F and exit
     # doors stay open once raised; a drop plate slams its gate; gates 0-7
     # open only for a while, so a raise plate gives a timed run of
-    # TIMED moves with its gate open (and the gate is shut afterwards).
+    # TIMED ticks with its gate open (and the gate is shut afterwards).
     S0 = frozenset(g for g, (rn_, i_, op, t_) in L["gates"].items() if op)
     perm = lambda g: g >= 8 or g in w.exit_ids
     exits = [p for p, gid in w.gates.items() if gid in w.exit_ids]
@@ -258,17 +302,19 @@ def check(path, num):
             g = e[1]
             set_open(S | {g})
             gpos = [q for q, i in w.gates.items() if i == g]
+            # cheapest time to each place while the gate is up
             dist = {p: 0}
-            dq = deque([p])
-            while dq:
-                a = dq.popleft()
-                if dist[a] >= TIMED or (a != p and event(a)):
+            hq = [(0, p)]
+            while hq:
+                da, a = heapq.heappop(hq)
+                if da > dist[a] or (a != p and event(a)):
                     continue
                 for R2, C2, dmg, how in list(w.moves(*a)):
                     q = (R2, C2)
-                    if dmg < 9 and q not in dist:
-                        dist[q] = dist[a] + 1
-                        dq.append(q)
+                    dq_ = da + move_cost(how)
+                    if dmg < 9 and dq_ <= TIMED - MARGIN and dq_ < dist.get(q, 1 << 30):
+                        dist[q] = dq_
+                        heapq.heappush(hq, (dq_, q))
             out += [(q, enter(q, S - {g})) for q in dist if q != p and q not in gpos]
         return out
 
