@@ -1,6 +1,7 @@
 name: THE MOONLIT SPIRE
 theme: tower
 guard: 7
+sorcerer: yes
 format: world
 map:
 ; The top of the tower.  From the foot of the spire, west past spikes, a

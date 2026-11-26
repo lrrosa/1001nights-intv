@@ -237,12 +237,15 @@ class World:
         return seen
 
 
-def check(path, num):
-    L = LV.convert(path, num)
+def analyze(L, num):
+    """Check a converted level (levels.convert).  Returns a dict: the
+    summary numbers plus 'items', the report lines in order, each with a
+    severity ('error' makes the level invalid, 'warning', 'info') and the
+    world cells (R, C) it is about."""
     w = World(L)
     rn, idx, d = L["start"]
     start = w.rc(rn, idx)
-    problems = []
+    problems = []          # (text, cells)
 
     def where(p):
         R, C = p
@@ -255,16 +258,16 @@ def check(path, num):
             if t == VOID:
                 continue
             if t in (T.T_EMPTY,) and w.ty(R + 1, C) == T.T_WALL:
-                problems.append("empty tile above a wall at %s (put a floor there)" % where((R, C)))
+                problems.append(("empty tile above a wall at %s (put a floor there)" % where((R, C)), [(R, C)]))
             # the upper jaw of a blade needs something to hang from
             if t == T.T_SLICER and w.ty(R - 1, C) == T.T_EMPTY:
-                problems.append("blade at %s hangs in the air (put a wall above it)" % where((R, C)))
+                problems.append(("blade at %s hangs in the air (put a wall above it)" % where((R, C)), [(R, C)]))
     # a gate needs a wall or floor above it: through an empty tile a running
     # jump from the row above sails over the bars and falls past the gate
     for (R, C), gid in w.gates.items():
         if gid not in w.exit_ids and w.ty(R - 1, C) == T.T_EMPTY:
-            problems.append("gate %X at %s can be jumped over from above (put a wall there)"
-                            % (gid, where((R, C))))
+            problems.append(("gate %X at %s can be jumped over from above (put a wall there)"
+                             % (gid, where((R, C))), [(R, C), (R - 1, C)]))
     # ---- state search: (place, gates open right now).  Gates 8-F and exit
     # doors stay open once raised; a drop plate slams its gate; gates 0-7
     # open only for a while, so a raise plate gives a timed run of
@@ -375,11 +378,12 @@ def check(path, num):
             gidx = (g & 0x3F) - 1
             R, C = w.rc(i + 1, gidx)
             if not w.stand(R, C):
-                problems.append("guard in room %d stands on nothing" % (i + 1))
+                problems.append(("guard in room %d stands on nothing" % (i + 1), [(R, C)]))
     for g in sorted(w.gate_falls):
-        problems.append("something can fall onto the gate/exit at %s" % where(g))
+        problems.append(("something can fall onto the gate/exit at %s" % where(g), [g]))
     # route summary: rooms along the shortest path to the exit
     route = []
+    path_cells = []
     if ok:
         prev = {start: None}
         q = deque([start])
@@ -394,31 +398,35 @@ def check(path, num):
                     q.append((R2, C2))
         p = tgt
         while p:
+            path_cells.append(p)
             rn2 = w.pos.get((p[1] // 10, p[0] // 3))
             if not route or route[-1] != rn2:
                 route.append(rn2)
             p = prev.get(p)
         route.reverse()
-    print("level %2d %-22s rooms=%2d  exit %s  reach=%d  opened gates=%s" %
-          (num, L["name"], len(L["rooms"]), "OK" if ok else "UNREACHABLE", len(seen),
-           ",".join("%X" % g for g in opened) or "-"))
+        path_cells.reverse()
+    guards_in = [i + 1 for i, g in enumerate(L["guards"]) if g]
+    items = []
+
+    def item(sev, text, cells=(), sub=()):
+        items.append(dict(sev=sev, text=text, cells=[tuple(c) for c in cells], sub=list(sub)))
     if not ok:
-        print("   ! the exit cannot be reached")
-    for p in problems:
+        item("error", "! the exit cannot be reached", exits)
+    for p, cells in problems:
         if p:
-            print("   !", p)
+            item("error", "! " + p, cells)
     if route:
-        print("   route:", " ".join(str(r) for r in route),
-              "  guards in:", " ".join(str(i + 1) for i, g in enumerate(L["guards"]) if g) or "-")
+        item("info", "route: " + " ".join(str(r) for r in route) +
+             "   guards in: " + (" ".join(str(i) for i in guards_in) or "-"), path_cells)
     if locks:
         rooms = sorted(set(where(p).split(" r")[0] for p in locks),
                        key=lambda r: int(r.split()[1]))
-        print("   ! SOFT-LOCK: stuck for good at %d places: %s" % (len(locks), ", ".join(rooms)))
-        for p in sorted(locks)[:6]:
-            S = locks[p]
-            print("      %s  (gates open: %s)" % (where(p), ",".join("%X" % g for g in sorted(S)) or "none"))
+        item("error", "! SOFT-LOCK: stuck for good at %d places: %s" % (len(locks), ", ".join(rooms)),
+             sorted(locks),
+             ["%s  (gates open: %s)" % (where(p), ",".join("%X" % g for g in sorted(locks[p])) or "none")
+              for p in sorted(locks)[:6]])
     for (a, b, how) in sorted(hurts)[:8]:
-        print("   hurt: %s -> %s (%s)" % (where(a), where(b), how))
+        item("warning", "hurt: %s -> %s (%s)" % (where(a), where(b), how), [a, b])
     # loose floors: once fallen they are gone -- can that strand the player?
     if ok:
         ex = [e for e in exits if e in seen][0]
@@ -431,25 +439,21 @@ def check(path, num):
                 idx = (R % 3) * 10 + C % 10
                 old_t = w.tiles[rn - 1][idx]
                 w.tiles[rn - 1][idx] = T.T_EMPTY
-                bad = []
-                for p in seen:
-                    if p == (R, C):
-                        continue
-                    if ex not in w.explore(p):
-                        bad.append(p)
+                bad = stranded(w, seen, (R, C), ex)
                 w.tiles[rn - 1][idx] = old_t
                 if bad:
                     locks2.append(((R, C), bad))
         for (lp, bad) in locks2:
-            print("   loose floor at %s can strand the player at %d places, e.g. %s" %
-                  (where(lp), len(bad), where(sorted(bad)[0])))
+            item("error", "loose floor at %s can strand the player at %d places, e.g. %s" %
+                 (where(lp), len(bad), where(sorted(bad)[0])), [lp] + sorted(bad))
     # loose floors landing on plates
     for (a, b) in L["objs"]:
         if b:
             rn2, idx2 = b >> 8, b & 255
             t2 = w.tiles[rn2 - 1][idx2] & 15
             if t2 in (T.T_PLATE, T.T_DROP):
-                print("   ! loose floor of room %d tile %d falls onto a plate" % (a >> 8, a & 255))
+                item("warning", "! loose floor of room %d tile %d falls onto a plate" % (a >> 8, a & 255),
+                     [w.rc(a >> 8, a & 255), w.rc(rn2, idx2)])
     # raise plates: distance to their gate (the gate shuts again after ~7 s)
     if ok:
         for R in range(w.H):
@@ -463,15 +467,78 @@ def check(path, num):
                 g = [q for q, i in w.gates.items() if i == gid][0]
                 dist = w.explore((R, C)).get(g)
                 if dist is None or dist > 18:
-                    print("   plate at %s -> gate %X at %s: %s" %
-                          (where((R, C)), gid, where(g), "no path" if dist is None else "%d moves" % dist))
+                    item("warning", "plate at %s -> gate %X at %s: %s" %
+                         (where((R, C)), gid, where(g), "no path" if dist is None else "%d moves" % dist),
+                         [(R, C), g])
     # unreachable plates / potions / swords
     for R in range(w.H):
         for C in range(w.W):
             t = w.ty(R, C)
             if t in (T.T_PLATE, T.T_POTION, T.T_SWORD) and (R, C) not in seen:
-                print("   unreachable %s at %s" % ({T.T_PLATE: 'plate', T.T_POTION: 'potion', T.T_SWORD: 'sword'}[t], where((R, C))))
-    return ok and not locks and not locks2 and not problems
+                item("warning", "unreachable %s at %s" % ({T.T_PLATE: 'plate', T.T_POTION: 'potion', T.T_SWORD: 'sword'}[t], where((R, C))),
+                     [(R, C)])
+    # guards but nothing to fight them with
+    if guards_in and not L.get("flags", 1) & 1:
+        swords = [(R, C) for R in range(w.H) for C in range(w.W)
+                  if w.ty(R, C) == T.T_SWORD and (R, C) in seen]
+        if not swords:
+            item("warning", "! guards in rooms %s but the prince has no sword and cannot find one "
+                 "(set 'sword: yes' or put a sword in the level)" % " ".join(str(r) for r in guards_in),
+                 [w.rc(r, (L["guards"][r - 1] & 0x3F) - 1) for r in guards_in])
+    valid = ok and not locks and not locks2 and not problems
+    return dict(num=num, name=L["name"], rooms=len(L["rooms"]), ok=ok, valid=valid,
+                reach=len(seen), opened=opened, route=route, guards_in=guards_in,
+                start=start, reachable=sorted(seen), exits=exits, items=items)
+
+
+def stranded(w, seen, gone, ex):
+    """places (of seen) from where the exit ex cannot be reached any more,
+    with the tile at gone removed: one search of everything reachable from
+    seen, then a backward search from the exit"""
+    fwd = {}
+    q = deque(p for p in seen if p != gone)
+    for p in q:
+        fwd[p] = None
+    while q:
+        p = q.popleft()
+        nx = [(R2, C2) for R2, C2, dmg, how in w.moves(*p) if dmg < 9]
+        fwd[p] = nx
+        for n in nx:
+            if n not in fwd:
+                fwd[n] = None
+                q.append(n)
+    back = {}
+    for p, nx in fwd.items():
+        for n in nx:
+            back.setdefault(n, []).append(p)
+    good = {ex}
+    q = deque([ex])
+    while q:
+        p = q.popleft()
+        for b in back.get(p, ()):
+            if b not in good:
+                good.add(b)
+                q.append(b)
+    return [p for p in seen if p != gone and p not in good]
+
+
+def report(res, out=None):
+    """print an analyze() result the way check.py always has"""
+    out = out or sys.stdout
+    print("level %2d %-22s rooms=%2d  exit %s  reach=%d  opened gates=%s" %
+          (res["num"], res["name"], res["rooms"], "OK" if res["ok"] else "UNREACHABLE", res["reach"],
+           ",".join("%X" % g for g in res["opened"]) or "-"), file=out)
+    for it in res["items"]:
+        print("   " + it["text"], file=out)
+        for s in it["sub"]:
+            print("      " + s, file=out)
+
+
+def check(path, num, text=None):
+    L = LV.convert(path, num, text)
+    res = analyze(L, num)
+    report(res)
+    return res["valid"]
 
 
 def main():

@@ -1,0 +1,1156 @@
+// 1001 Nights level editor -- the app.
+"use strict";
+
+const $ = (s, el) => (el || document).querySelector(s);
+const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("nights." + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("nights." + k, JSON.stringify(v)); } catch (e) { /* private mode */ } },
+};
+
+const IDTYPES = "GgPDEC";
+const POTIONS = "hLxf";
+const ACTORS = "@a<>{}";
+const THEMES = ["dungeon", "palace", "tower"];
+const ID_COLORS = ["#ff5d5d", "#ffb347", "#ffe15d", "#9be15d", "#4fd1c5", "#5db7ff", "#8f7dff", "#e07dff",
+                   "#ff8fab", "#d4a373", "#b8f2e6", "#a0c4ff", "#ffd6a5", "#caffbf", "#bdb2ff", "#fdffb6"];
+const GAP = 10, PAD = 10;
+
+const S = {
+  info: null, gfx: null, levels: [], campaigns: [],
+  id: null, official: false, model: null, dirty: false,
+  undo: [], redo: [], stroke: null,
+  tool: { code: "_", kind: "type" }, gateId: "auto", plateId: 0, phase: 0,
+  zoom: store.get("zoom", 2),
+  show: Object.assign({ grid: true, ids: true, links: true, reach: false, route: true }, store.get("show", {})),
+  val: null, valSeq: 0, valTimer: null, sel: -1,
+  hover: null, cursor: null, rectFrom: null, clip: null,
+  campaign: null, camp: null,
+};
+
+// ---------------------------------------------------------------- API
+async function api(path, body) {
+  const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const r = await fetch(path, opt);
+  let data;
+  try { data = await r.json(); } catch (e) { data = { error: r.statusText }; }
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+
+function toast(msg, kind) {
+  const el = document.createElement("div");
+  el.className = "toast " + (kind || "");
+  el.textContent = msg;
+  $("#toasts").appendChild(el);
+  setTimeout(() => el.classList.add("out"), kind === "error" ? 7000 : 3500);
+  setTimeout(() => el.remove(), kind === "error" ? 7600 : 4100);
+}
+
+async function busy(label, fn) {
+  const b = $("#busy");
+  b.textContent = label;
+  b.hidden = false;
+  try { return await fn(); }
+  catch (e) { toast(e.message, "error"); return null; }
+  finally { b.hidden = true; }
+}
+
+// ---------------------------------------------------------------- model helpers
+const M = () => S.model;
+const W = () => M().rows[0].length;
+const H = () => M().rows.length;
+const tile = (R, C) => (R >= 0 && R < H() && C >= 0 && C < W()) ? M().rows[R][C] : null;
+const roomExists = (gx, gy) => {
+  if (gx < 0 || gy < 0 || gx * 10 >= W() || gy * 3 >= H()) return false;
+  for (let j = 0; j < 3; j++) for (let c = 0; c < 10; c++) if (M().rows[gy * 3 + j][gx * 10 + c] !== "--") return true;
+  return false;
+};
+function roomNumbers() {
+  const pos = new Map();
+  let n = 0;
+  for (let gy = 0; gy < H() / 3; gy++) for (let gx = 0; gx < W() / 10; gx++) if (roomExists(gx, gy)) pos.set(gx + "," + gy, ++n);
+  return pos;
+}
+const themeIdx = () => Math.max(0, THEMES.indexOf(M().header.theme || "dungeon"));
+const snapshot = () => JSON.stringify({ header: M().header, notes: M().notes, rows: M().rows, order: M().order });
+
+function beginEdit() {
+  S.stroke = { before: snapshot(), changed: false };
+}
+function endEdit() {
+  if (!S.stroke) return;
+  if (S.stroke.changed) {
+    S.undo.push(S.stroke.before);
+    if (S.undo.length > 300) S.undo.shift();
+    S.redo = [];
+    markDirty();
+  }
+  S.stroke = null;
+}
+function edit(fn) { beginEdit(); fn(); if (S.stroke) S.stroke.changed = true; endEdit(); }
+function markDirty() {
+  S.dirty = true;
+  updateTitle();
+  scheduleValidate();
+  draw();
+  updateStats();
+}
+function setTile(R, C, tok) {
+  if (M().rows[R][C] === tok) return;
+  M().rows[R][C] = tok;
+  if (S.stroke) S.stroke.changed = true;
+}
+function undo() {
+  if (!S.undo.length) return;
+  S.redo.push(snapshot());
+  restore(S.undo.pop());
+}
+function redo() {
+  if (!S.redo.length) return;
+  S.undo.push(snapshot());
+  restore(S.redo.pop());
+}
+function restore(snap) {
+  const o = JSON.parse(snap);
+  Object.assign(M(), o);
+  fillLevelForm();
+  markDirty();
+}
+
+// ---------------------------------------------------------------- tools
+function usedIds(types) {
+  const s = new Set();
+  for (const row of M().rows) for (const t of row) if (types.indexOf(t[0]) >= 0) s.add(parseInt(t[1], 16));
+  return s;
+}
+function nextGateId() {
+  const used = usedIds("GgE");
+  for (let i = 0; i < 16; i++) if (!used.has(i)) return i;
+  return 0;
+}
+// a tile with no modifier, written the way the level files do ("__", "##",
+// "..", but "~.", "|." ...)
+const plain = t => ("_#.".indexOf(t) >= 0 ? t + t : t + ".");
+const modOf = tok => (tok[1] === tok[0] ? "." : tok[1]);
+function applyTool(R, C) {
+  const cur = tile(R, C);
+  if (!cur || cur === "--") return;
+  const tool = S.tool;
+  if (tool.kind === "type") {
+    const t = tool.code;
+    let m = ".";
+    if (IDTYPES.indexOf(t) >= 0) {
+      if (t === "C") m = S.phase.toString(16).toUpperCase();
+      else if (t === "P" || t === "D") m = S.plateId.toString(16).toUpperCase();
+      else {
+        if (S.gateId === "auto" && (cur[0] === t || cur[0] + t === "Gg" || cur[0] + t === "gG")) m = cur[1];
+        else m = (S.gateId === "auto" ? nextGateId() : S.gateId).toString(16).toUpperCase();
+        S.plateId = parseInt(m, 16);
+        updateIdPicker();
+      }
+    } else if (POTIONS.indexOf(t) < 0 && IDTYPES.indexOf(cur[0]) < 0 && POTIONS.indexOf(cur[0]) < 0) {
+      m = modOf(cur);                     // keep decorations and characters
+      if (ACTORS.indexOf(m) >= 0 && (t === "." || t === "#")) m = ".";
+    }
+    setTile(R, C, m === "." ? plain(t) : t + m);
+  } else if (tool.kind === "mod") {
+    const m = tool.code;
+    const t = cur[0];
+    if (m === ".") {                       // take away decoration / character
+      if (IDTYPES.indexOf(t) < 0 && POTIONS.indexOf(t) < 0) setTile(R, C, plain(t));
+      return;
+    }
+    if (IDTYPES.indexOf(t) >= 0 || POTIONS.indexOf(t) >= 0) { flash(tr("msg.noModHere")); return; }
+    if (ACTORS.indexOf(m) >= 0 && (t === "." || t === "#")) { flash(tr("msg.actorFloor")); return; }
+    if (m === "b" && themeIdx() === 2) { flash(tr("msg.patchTheme")); return; }
+    if (m === "w" && themeIdx() !== 2) { flash(tr("msg.windowTheme")); return; }
+    if (m === "@" || m === "a") {          // one prince
+      for (let r = 0; r < H(); r++) for (let c = 0; c < W(); c++) {
+        const k = M().rows[r][c];
+        if ((k[1] === "@" || k[1] === "a") && !(r === R && c === C)) setTile(r, c, plain(k[0]));
+      }
+    }
+    if ("<>{}".indexOf(m) >= 0) {          // one guard per room
+      const gx = Math.floor(C / 10), gy = Math.floor(R / 3);
+      for (let j = 0; j < 3; j++) for (let c = 0; c < 10; c++) {
+        const r = gy * 3 + j, cc = gx * 10 + c, k = M().rows[r][cc];
+        if ("<>{}".indexOf(k[1]) >= 0 && !(r === R && cc === C)) setTile(r, cc, plain(k[0]));
+      }
+    }
+    setTile(R, C, t + m);
+  }
+}
+function pick(R, C) {
+  const t = tile(R, C);
+  if (!t || t === "--") return;
+  if (ACTORS.indexOf(t[1]) >= 0 || "tbw".indexOf(t[1]) >= 0) selectTool("mod", t[1]);
+  else {
+    selectTool("type", t[0]);
+    if (t[0] === "C") S.phase = parseInt(t[1], 16);
+    if (t[0] === "P" || t[0] === "D") S.plateId = parseInt(t[1], 16);
+    if ("GgE".indexOf(t[0]) >= 0) S.gateId = parseInt(t[1], 16);
+    updateIdPicker();
+  }
+}
+
+// ---------------------------------------------------------------- rooms
+function newRoomTiles() {
+  return [Array(10).fill("__"), Array(10).fill("__"), Array(10).fill("__")];
+}
+function ensureRoomSlot(gx, gy) {
+  // grow the map so that room (gx, gy) exists as a slot; returns the new coords
+  const rows = M().rows;
+  if (gx < 0) { for (const r of rows) r.unshift(...Array(10).fill("--")); gx = 0; }
+  if (gy < 0) { for (let j = 0; j < 3; j++) rows.unshift(Array(W()).fill("--")); gy = 0; }
+  while (gx * 10 >= W()) for (const r of rows) r.push(...Array(10).fill("--"));
+  while (gy * 3 >= H()) for (let j = 0; j < 3; j++) rows.push(Array(W()).fill("--"));
+  return [gx, gy];
+}
+function putRoom(gx, gy, tiles) {
+  [gx, gy] = ensureRoomSlot(gx, gy);
+  for (let j = 0; j < 3; j++) for (let c = 0; c < 10; c++) M().rows[gy * 3 + j][gx * 10 + c] = tiles[j][c];
+  if (S.stroke) S.stroke.changed = true;
+}
+function roomTiles(gx, gy) {
+  const t = [];
+  for (let j = 0; j < 3; j++) t.push(M().rows.slice(gy * 3 + j, gy * 3 + j + 1)[0].slice(gx * 10, gx * 10 + 10));
+  return t;
+}
+function addRoom(gx, gy, tiles) {
+  if (roomNumbers().size >= S.info.limits.rooms) { toast(tr("msg.tooManyRooms", S.info.limits.rooms), "error"); return; }
+  edit(() => putRoom(gx, gy, tiles || newRoomTiles()));
+}
+function deleteRoom(gx, gy) {
+  if (roomNumbers().size <= 1) { toast(tr("msg.lastRoom"), "error"); return; }
+  edit(() => {
+    for (let j = 0; j < 3; j++) for (let c = 0; c < 10; c++) M().rows[gy * 3 + j][gx * 10 + c] = "--";
+    trimMap();
+  });
+}
+function trimMap() {
+  const rows = M().rows;
+  const emptyRoom = (gx, gy) => !roomExists(gx, gy);
+  const gw = () => W() / 10, gh = () => H() / 3;
+  while (gh() > 1 && [...Array(gw()).keys()].every(gx => emptyRoom(gx, gh() - 1))) rows.splice(H() - 3, 3);
+  while (gh() > 1 && [...Array(gw()).keys()].every(gx => emptyRoom(gx, 0))) rows.splice(0, 3);
+  while (gw() > 1 && [...Array(gh()).keys()].every(gy => emptyRoom(gw() - 1, gy))) for (const r of rows) r.splice(W() - 10, 10);
+  while (gw() > 1 && [...Array(gh()).keys()].every(gy => emptyRoom(0, gy))) for (const r of rows) r.splice(0, 10);
+}
+
+// ---------------------------------------------------------------- geometry
+function geo() {
+  const z = S.zoom, RW = 160 * z, RH = 96 * z;
+  return { z, RW, RH, TW: 16 * z, TH: 32 * z, gw: W() / 10, gh: H() / 3 };
+}
+function roomXY(gx, gy) {
+  const g = geo();
+  return [PAD + (gx + 1) * (g.RW + GAP), PAD + (gy + 1) * (g.RH + GAP)];
+}
+function cellRect(R, C) {
+  const g = geo();
+  const [x, y] = roomXY(Math.floor(C / 10), Math.floor(R / 3));
+  return [x + (C % 10) * g.TW, y + (R % 3) * g.TH, g.TW, g.TH];
+}
+function hit(px, py) {
+  const g = geo();
+  const gx = Math.floor((px - PAD) / (g.RW + GAP)) - 1;
+  const gy = Math.floor((py - PAD) / (g.RH + GAP)) - 1;
+  const [x, y] = roomXY(gx, gy);
+  if (px < x || py < y || px >= x + g.RW || py >= y + g.RH) return null;
+  if (gx < -1 || gy < -1 || gx > g.gw || gy > g.gh) return null;
+  if (!roomExists(gx, gy)) return { ghost: true, gx, gy };
+  const c = Math.floor((px - x) / g.TW), r = Math.floor((py - y) / g.TH);
+  return { gx, gy, R: gy * 3 + r, C: gx * 10 + c };
+}
+function nextToRoom(gx, gy) {
+  return roomExists(gx - 1, gy) || roomExists(gx + 1, gy) || roomExists(gx, gy - 1) || roomExists(gx, gy + 1);
+}
+
+// ---------------------------------------------------------------- drawing
+const roomCache = new Map();
+function roomCanvas(gx, gy) {
+  const tiles = roomTiles(gx, gy);
+  const opts = { skill: parseInt(M().header.guard || "0", 10) || 0, sorcerer: (M().header.sorcerer || "") === "yes" };
+  const key = themeIdx() + "|" + opts.skill + "|" + opts.sorcerer + "|" + tiles.map(r => r.join("")).join("");
+  let cv = roomCache.get(key);
+  if (!cv) {
+    cv = document.createElement("canvas");
+    cv.width = 160; cv.height = 96;
+    cv.getContext("2d").putImageData(Render.room(tiles, themeIdx(), opts), 0, 0);
+    if (roomCache.size > 400) roomCache.clear();
+    roomCache.set(key, cv);
+  }
+  return cv;
+}
+
+function draw() {
+  if (!S.model) return;
+  const cv = $("#map"), ctx = cv.getContext("2d");
+  const g = geo();
+  const wpx = PAD * 2 + (g.gw + 2) * (g.RW + GAP) - GAP, hpx = PAD * 2 + (g.gh + 2) * (g.RH + GAP) - GAP;
+  if (cv.width !== wpx || cv.height !== hpx) { cv.width = wpx; cv.height = hpx; }
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = getComputedStyle(document.body).getPropertyValue("--map-bg") || "#1b1720";
+  ctx.fillRect(0, 0, wpx, hpx);
+  const nums = roomNumbers();
+  ctx.font = `bold ${Math.max(11, 6 * g.z)}px system-ui, sans-serif`;
+  ctx.textBaseline = "top";
+  for (let gy = -1; gy <= g.gh; gy++) {
+    for (let gx = -1; gx <= g.gw; gx++) {
+      const [x, y] = roomXY(gx, gy);
+      if (roomExists(gx, gy)) {
+        ctx.drawImage(roomCanvas(gx, gy), x, y, g.RW, g.RH);
+      } else if (nextToRoom(gx, gy)) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(255,255,255,.18)";
+        ctx.setLineDash([6, 6]);
+        ctx.strokeRect(x + 0.5, y + 0.5, g.RW - 1, g.RH - 1);
+        ctx.fillStyle = "rgba(255,255,255,.28)";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.font = `${Math.round(g.RH / 4)}px system-ui, sans-serif`;
+        ctx.fillText("+", x + g.RW / 2, y + g.RH / 2);
+        ctx.restore();
+      }
+    }
+  }
+  // grid
+  if (S.show.grid) {
+    ctx.strokeStyle = "rgba(255,255,255,.10)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const [k] of nums) {
+      const [gx, gy] = k.split(",").map(Number);
+      const [x, y] = roomXY(gx, gy);
+      for (let c = 1; c < 10; c++) { ctx.moveTo(x + c * g.TW + 0.5, y); ctx.lineTo(x + c * g.TW + 0.5, y + g.RH); }
+      for (let r = 1; r < 3; r++) { ctx.moveTo(x, y + r * g.TH + 0.5); ctx.lineTo(x + g.RW, y + r * g.TH + 0.5); }
+    }
+    ctx.stroke();
+  }
+  // reachable places
+  if (S.show.reach && S.val && S.val.reachable) {
+    ctx.fillStyle = "rgba(120,255,140,.35)";
+    for (const [R, C] of S.val.reachable) {
+      const [x, y, w, h] = cellRect(R, C);
+      ctx.fillRect(x + 2, y + h - Math.max(4, g.z * 3) - 2, w - 4, Math.max(4, g.z * 3));
+    }
+  }
+  // plate -> gate links
+  const ids = [];
+  for (let R = 0; R < H(); R++) for (let C = 0; C < W(); C++) {
+    const t = M().rows[R][C];
+    if (IDTYPES.indexOf(t[0]) >= 0) ids.push([R, C, t]);
+  }
+  if (S.show.links) {
+    ctx.save();
+    ctx.lineWidth = Math.max(1.5, g.z * 0.8);
+    ctx.setLineDash([g.z * 3, g.z * 3]);
+    for (const [R, C, t] of ids) {
+      if (t[0] !== "P" && t[0] !== "D") continue;
+      for (const [R2, C2, t2] of ids) {
+        if ("GgE".indexOf(t2[0]) < 0 || t2[1] !== t[1]) continue;
+        const [x1, y1, w, h] = cellRect(R, C), [x2, y2] = cellRect(R2, C2);
+        ctx.strokeStyle = ID_COLORS[parseInt(t[1], 16)];
+        ctx.beginPath();
+        ctx.moveTo(x1 + w / 2, y1 + h * 0.85);
+        ctx.lineTo(x2 + w / 2, y2 + h / 2);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+  // route
+  if (S.show.route && S.val && S.val.items) {
+    const route = S.val.items.find(it => it.sev === "info" && it.text.startsWith("route"));
+    if (route && route.cells.length > 1) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(255,200,60,.75)";
+      ctx.lineWidth = Math.max(2, g.z);
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      route.cells.forEach(([R, C], i) => {
+        const [x, y, w, h] = cellRect(R, C);
+        const px = x + w / 2, py = y + h * 0.7;
+        i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+      });
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+  // id badges
+  if (S.show.ids) {
+    const fs = Math.max(10, 4.5 * g.z);
+    ctx.font = `bold ${fs}px ui-monospace, monospace`;
+    ctx.textBaseline = "top"; ctx.textAlign = "left";
+    for (const [R, C, t] of ids) {
+      const [x, y] = cellRect(R, C);
+      const label = (t[0] === "g" ? "g" : t[0]) + t[1];
+      const tw = ctx.measureText(label).width + 6;
+      ctx.fillStyle = "rgba(0,0,0,.72)";
+      ctx.fillRect(x + 1, y + g.TH * 0.28, tw, fs + 4);
+      ctx.fillStyle = t[0] === "C" ? "#fff" : ID_COLORS[parseInt(t[1], 16)];
+      ctx.fillText(label, x + 4, y + g.TH * 0.28 + 2);
+    }
+  }
+  // problem cells
+  if (S.val && S.val.items) {
+    S.val.items.forEach((it, i) => {
+      if (it.sev === "info") return;
+      const strong = i === S.sel;
+      if (!strong && it.cells.length > 40) return;
+      ctx.save();
+      ctx.strokeStyle = it.sev === "error" ? "#ff4d4d" : "#ffb020";
+      ctx.lineWidth = strong ? 3 : 2;
+      if (!strong) ctx.setLineDash([4, 3]);
+      for (const [R, C] of it.cells) {
+        const [x, y, w, h] = cellRect(R, C);
+        ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+      }
+      ctx.restore();
+    });
+  }
+  // room numbers
+  ctx.font = `bold ${Math.max(11, 5 * g.z)}px system-ui, sans-serif`;
+  ctx.textBaseline = "top"; ctx.textAlign = "left";
+  for (const [k, n] of nums) {
+    const [gx, gy] = k.split(",").map(Number);
+    const [x, y] = roomXY(gx, gy);
+    const label = tr("room") + " " + n;
+    const tw = ctx.measureText(label).width + 8;
+    ctx.fillStyle = "rgba(0,0,0,.6)";
+    ctx.fillRect(x + g.RW - tw - 2, y + 2, tw, Math.max(15, 5 * g.z + 5));
+    ctx.fillStyle = "#ffe48a";
+    ctx.fillText(label, x + g.RW - tw + 2, y + 4);
+  }
+  // rectangle being dragged
+  if (S.rectFrom && S.hover && !S.hover.ghost) {
+    const r0 = Math.min(S.rectFrom.R, S.hover.R), r1 = Math.max(S.rectFrom.R, S.hover.R);
+    const c0 = Math.min(S.rectFrom.C, S.hover.C), c1 = Math.max(S.rectFrom.C, S.hover.C);
+    ctx.fillStyle = "rgba(90,170,255,.25)";
+    for (let R = r0; R <= r1; R++) for (let C = c0; C <= c1; C++) {
+      if (tile(R, C) === "--") continue;
+      const [x, y, w, h] = cellRect(R, C);
+      ctx.fillRect(x, y, w, h);
+    }
+  }
+  // hover / keyboard cursor
+  for (const [p, col] of [[S.hover, "rgba(255,255,255,.9)"], [S.cursor, "#5ab0ff"]]) {
+    if (!p || p.ghost || tile(p.R, p.C) === null) continue;
+    const [x, y, w, h] = cellRect(p.R, p.C);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+  }
+}
+
+// ---------------------------------------------------------------- map input
+function mapPos(e) {
+  const cv = $("#map"), r = cv.getBoundingClientRect();
+  return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height];
+}
+function bindMap() {
+  const cv = $("#map");
+  let painting = false;
+  cv.addEventListener("pointerdown", e => {
+    if (e.button === 2) return;
+    const h = hit(...mapPos(e));
+    hideMenu();
+    if (!h) return;
+    cv.focus({ preventScroll: true });
+    if (h.ghost) {
+      if (nextToRoom(h.gx, h.gy) || roomNumbers().size === 0) addRoom(h.gx, h.gy);
+      return;
+    }
+    S.cursor = { R: h.R, C: h.C };
+    if (e.altKey || e.button === 1) { pick(h.R, h.C); e.preventDefault(); return; }
+    if (e.shiftKey) { S.rectFrom = { R: h.R, C: h.C }; cv.setPointerCapture(e.pointerId); draw(); return; }
+    painting = true;
+    cv.setPointerCapture(e.pointerId);
+    beginEdit();
+    applyTool(h.R, h.C);
+    draw();
+  });
+  cv.addEventListener("pointermove", e => {
+    const h = hit(...mapPos(e));
+    const key = h ? (h.ghost ? "g" + h.gx + "," + h.gy : h.R + "," + h.C) : "";
+    if (key !== S._hk) {
+      S._hk = key;
+      S.hover = h;
+      showHover(h);
+      if (painting && h && !h.ghost) applyTool(h.R, h.C);
+      draw();
+    }
+  });
+  const up = () => {
+    if (S.rectFrom && S.hover && !S.hover.ghost) {
+      const a = S.rectFrom, b = S.hover;
+      S.rectFrom = null;
+      edit(() => {
+        for (let R = Math.min(a.R, b.R); R <= Math.max(a.R, b.R); R++)
+          for (let C = Math.min(a.C, b.C); C <= Math.max(a.C, b.C); C++) applyTool(R, C);
+      });
+      return;
+    }
+    S.rectFrom = null;
+    if (painting) { painting = false; endEdit(); draw(); }
+  };
+  cv.addEventListener("pointerup", up);
+  cv.addEventListener("pointercancel", up);
+  cv.addEventListener("pointerleave", () => { S.hover = null; S._hk = ""; showHover(null); draw(); });
+  cv.addEventListener("contextmenu", e => {
+    e.preventDefault();
+    const h = hit(...mapPos(e));
+    if (h) openMenu(e.clientX, e.clientY, h);
+  });
+  cv.addEventListener("wheel", e => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    setZoom(S.zoom + (e.deltaY < 0 ? 1 : -1));
+  }, { passive: false });
+  cv.addEventListener("keydown", e => {
+    if (!S.cursor) S.cursor = firstCell();
+    const c = S.cursor;
+    const mv = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key];
+    if (mv) {
+      e.preventDefault();
+      const R = Math.min(H() - 1, Math.max(0, c.R + mv[0])), C = Math.min(W() - 1, Math.max(0, c.C + mv[1]));
+      S.cursor = { R, C };
+      showHover({ R, C, gx: Math.floor(C / 10), gy: Math.floor(R / 3) });
+      scrollToCell(R, C);
+      draw();
+    } else if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      if (tile(c.R, c.C) === "--") addRoom(Math.floor(c.C / 10), Math.floor(c.R / 3));
+      else edit(() => applyTool(c.R, c.C));
+    } else if (e.key === "Delete" || e.key === "Backspace") {
+      e.preventDefault();
+      const save = S.tool;
+      S.tool = { kind: "type", code: "." };
+      edit(() => applyTool(c.R, c.C));
+      S.tool = save;
+    } else if (e.key === "i" || e.key === "I") {
+      pick(c.R, c.C);
+    } else if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
+      e.preventDefault();
+      const [x, y, w, h] = cellRect(c.R, c.C);
+      const r = $("#map").getBoundingClientRect();
+      openMenu(r.left + x + w, r.top + y + h / 2, { R: c.R, C: c.C, gx: Math.floor(c.C / 10), gy: Math.floor(c.R / 3) });
+    }
+  });
+}
+function firstCell() {
+  for (let R = 0; R < H(); R++) for (let C = 0; C < W(); C++) if (M().rows[R][C] !== "--") return { R, C };
+  return { R: 0, C: 0 };
+}
+function scrollToCell(R, C) {
+  const [x, y, w, h] = cellRect(R, C);
+  const sc = $("#scroller");
+  const cv = $("#map");
+  const k = cv.getBoundingClientRect().width / cv.width;
+  const X = x * k, Y = y * k;
+  if (X < sc.scrollLeft + 20 || X + w * k > sc.scrollLeft + sc.clientWidth - 20) sc.scrollLeft = X - sc.clientWidth / 2;
+  if (Y < sc.scrollTop + 20 || Y + h * k > sc.scrollTop + sc.clientHeight - 20) sc.scrollTop = Y - sc.clientHeight / 2;
+}
+function setZoom(z) {
+  S.zoom = Math.max(1, Math.min(5, z));
+  store.set("zoom", S.zoom);
+  $("#zoomLabel").textContent = S.zoom + "×";
+  draw();
+}
+
+function describe(tok) {
+  if (!tok || tok === "--") return "";
+  const t = S.info.tiles.find(x => x[0] === tok[0]);
+  let s = t ? tileName(t) : tok;
+  if ("GgPDE".indexOf(tok[0]) >= 0) s += " · id " + tok[1];
+  else if (tok[0] === "C") s += " · " + tr("phase") + " " + tok[1];
+  else if (tok[1] !== "." && POTIONS.indexOf(tok[0]) < 0) {
+    const m = S.info.mods.find(x => x[0] === tok[1]);
+    if (m) s += " + " + tileName(m);
+  }
+  return s;
+}
+function showHover(h) {
+  const el = $("#hover");
+  if (!h) { el.textContent = ""; return; }
+  if (h.ghost) { el.textContent = tr("hover.ghost"); return; }
+  const n = roomNumbers().get(h.gx + "," + h.gy);
+  el.textContent = `${tr("room")} ${n} · ${tr("row")} ${h.R % 3} · ${tr("col")} ${h.C % 10} — ${describe(tile(h.R, h.C))}`;
+}
+function flash(msg) { toast(msg, "warn"); }
+
+// ---------------------------------------------------------------- context menu
+function openMenu(x, y, h) {
+  const m = $("#ctxmenu");
+  m.innerHTML = "";
+  const item = (label, fn, dis) => {
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.disabled = !!dis;
+    b.addEventListener("click", () => { hideMenu(); fn(); });
+    m.appendChild(b);
+  };
+  if (h.ghost) {
+    item(tr("menu.addRoom"), () => addRoom(h.gx, h.gy), !nextToRoom(h.gx, h.gy));
+    item(tr("menu.pasteRoom"), () => addRoom(h.gx, h.gy, S.clip), !S.clip || !nextToRoom(h.gx, h.gy));
+  } else {
+    const t = tile(h.R, h.C);
+    const floor = t && ".#".indexOf(t[0]) < 0;
+    item(tr("menu.testRight"), () => testLevel([h.R, h.C, 0]), !floor);
+    item(tr("menu.testLeft"), () => testLevel([h.R, h.C, 1]), !floor);
+    item(tr("menu.snapshot"), () => snapshotAt(h), !floor);
+    item(tr("menu.pick"), () => pick(h.R, h.C));
+    // (a copied room leaves the prince's start behind: there is only one)
+    item(tr("menu.copyRoom"), () => { S.clip = roomTiles(h.gx, h.gy).map(r => r.map(t => "@a".indexOf(t[1]) >= 0 ? plain(t[0]) : t)); toast(tr("msg.copied")); });
+    item(tr("menu.pasteOver"), () => edit(() => putRoom(h.gx, h.gy, S.clip)), !S.clip);
+    item(tr("menu.deleteRoom"), () => { if (confirm(tr("confirm.deleteRoom"))) deleteRoom(h.gx, h.gy); });
+  }
+  m.hidden = false;
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.min(x, innerWidth - r.width - 8) + "px";
+  m.style.top = Math.min(y, innerHeight - r.height - 8) + "px";
+  m.querySelector("button:not([disabled])")?.focus();
+}
+function hideMenu() { $("#ctxmenu").hidden = true; }
+
+// ---------------------------------------------------------------- palette
+function tileName(t) { return S.lang === "pt" ? t[3] : t[2]; }
+function buildPalette() {
+  const pal = $("#palette-items");
+  pal.innerHTML = "";
+  const groups = [["terrain", "type"], ["traps", "type"], ["gates", "type"], ["items", "type"], ["deco", "mod"], ["actor", "mod"]];
+  for (const [g, kind] of groups) {
+    const sec = document.createElement("section");
+    sec.className = "pgroup";
+    const h = document.createElement("h3");
+    h.textContent = tr("group." + g);
+    sec.appendChild(h);
+    const box = document.createElement("div");
+    box.className = "pbtns";
+    const list = kind === "type" ? S.info.tiles.filter(t => t[1] === g) : S.info.mods.filter(t => t[1] === g);
+    for (const t of list) {
+      const b = document.createElement("button");
+      b.className = "pbtn";
+      b.dataset.kind = kind; b.dataset.code = t[0];
+      b.title = tileName(t) + (t[4] ? " — " + t[4] : "");
+      b.setAttribute("aria-label", tileName(t));
+      const cv = document.createElement("canvas");
+      cv.width = 32; cv.height = 32;
+      b.appendChild(cv);
+      const sp = document.createElement("span");
+      sp.textContent = tileName(t);
+      b.appendChild(sp);
+      b.addEventListener("click", () => selectTool(kind, t[0]));
+      box.appendChild(b);
+    }
+    sec.appendChild(box);
+    pal.appendChild(sec);
+  }
+  drawIcons();
+  selectTool(S.tool.kind, S.tool.code);
+}
+function drawIcons() {
+  const ti = S.model ? themeIdx() : 0;
+  const opts = { skill: S.model ? parseInt(M().header.guard || "0", 10) : 0, sorcerer: S.model && M().header.sorcerer === "yes" };
+  for (const b of $$(".pbtn")) {
+    const code = b.dataset.code;
+    let tok;
+    if (b.dataset.kind === "type") tok = code + (IDTYPES.indexOf(code) >= 0 ? "0" : ".");
+    else tok = "_" + code;
+    b.querySelector("canvas").getContext("2d").putImageData(Render.icon(tok, ti, opts), 0, 0);
+  }
+}
+function selectTool(kind, code) {
+  S.tool = { kind, code };
+  for (const b of $$(".pbtn")) {
+    const on = b.dataset.kind === kind && b.dataset.code === code;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  updateIdPicker();
+  const t = (kind === "type" ? S.info.tiles : S.info.mods).find(x => x[0] === code);
+  $("#toolName").textContent = t ? tileName(t) : "";
+  $("#toolNote").textContent = t ? (S.lang === "pt" ? (TIPS_PT[kind + code] || t[4]) : t[4]) : "";
+}
+function updateIdPicker() {
+  const box = $("#idpick");
+  const c = S.tool.kind === "type" ? S.tool.code : "";
+  if (IDTYPES.indexOf(c) < 0) { box.hidden = true; return; }
+  box.hidden = false;
+  const isGate = "GgE".indexOf(c) >= 0, isPlate = "PD".indexOf(c) >= 0;
+  $("#idLabel").textContent = c === "C" ? tr("id.phase") : isPlate ? tr("id.plate") : tr("id.gate");
+  const wrap = $("#idbtns");
+  wrap.innerHTML = "";
+  const cur = c === "C" ? S.phase : isPlate ? S.plateId : S.gateId;
+  const used = usedIds("GgE");
+  const mk = (label, val) => {
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.className = "idbtn" + (val === cur ? " on" : "");
+    if (typeof val === "number" && c !== "C") {
+      b.style.borderColor = ID_COLORS[val];
+      if (used.has(val)) b.classList.add("used");
+      b.title = used.has(val) ? tr("id.used") : tr("id.free");
+    }
+    b.addEventListener("click", () => {
+      if (c === "C") S.phase = val; else if (isPlate) S.plateId = val; else S.gateId = val;
+      updateIdPicker();
+    });
+    wrap.appendChild(b);
+  };
+  if (isGate) mk(tr("id.auto"), "auto");
+  for (let i = 0; i < 16; i++) mk(i.toString(16).toUpperCase(), i);
+}
+
+// ---------------------------------------------------------------- level panel
+function fillLevelForm() {
+  const h = M().header;
+  $("#fName").value = h.name || "";
+  $("#fTheme").value = h.theme || "dungeon";
+  $("#fGuard").value = h.guard || "0";
+  $("#fGuardV").textContent = h.guard || "0";
+  $("#fSword").value = (h.sword || "auto").toLowerCase();
+  $("#fSorc").checked = (h.sorcerer || "no").toLowerCase() === "yes";
+  $("#fNotes").value = (M().notes || []).join("\n");
+  $("#fId").textContent = S.id ? S.id : tr("unsaved");
+  $("#officialNote").hidden = !S.official;
+  drawIcons();
+}
+function bindLevelForm() {
+  const hdr = (k, v) => edit(() => {
+    if (v === "" || v === null) delete M().header[k]; else M().header[k] = v;
+    if (!M().order.includes(k)) M().order.splice(Math.max(0, M().order.indexOf("format")), 0, k);
+  });
+  $("#fName").addEventListener("change", e => hdr("name", e.target.value.toUpperCase().slice(0, 20)));
+  $("#fName").addEventListener("input", e => { const p = e.target.selectionStart; e.target.value = e.target.value.toUpperCase(); e.target.setSelectionRange(p, p); });
+  $("#fTheme").addEventListener("change", e => { hdr("theme", e.target.value); drawIcons(); });
+  $("#fGuard").addEventListener("input", e => { $("#fGuardV").textContent = e.target.value; });
+  $("#fGuard").addEventListener("change", e => { hdr("guard", e.target.value); drawIcons(); });
+  $("#fSword").addEventListener("change", e => hdr("sword", e.target.value));
+  $("#fSorc").addEventListener("change", e => { hdr("sorcerer", e.target.checked ? "yes" : ""); drawIcons(); });
+  $("#fNotes").addEventListener("change", e => edit(() => { M().notes = e.target.value.split("\n").map(s => s.replace(/\s+$/, "")); }));
+}
+function updateStats() {
+  const v = S.val;
+  const n = roomNumbers().size;
+  let objs = 0, gates = 0, guards = 0;
+  for (const row of M().rows) for (const t of row) {
+    if ("~hLxfs".indexOf(t[0]) >= 0) objs++;
+    if ("GgE".indexOf(t[0]) >= 0) gates++;
+    if ("<>{}".indexOf(t[1]) >= 0) guards++;
+  }
+  const L = S.info.limits;
+  const pill = (label, a, b) => `<span class="stat ${a > b ? "over" : ""}">${label} <b>${a}</b>/${b}</span>`;
+  $("#stats").innerHTML = pill(tr("stat.rooms"), n, L.rooms) + pill(tr("stat.objects"), objs, L.objects) +
+    pill(tr("stat.gates"), gates, L.gates) + `<span class="stat">${tr("stat.guards")} <b>${guards}</b></span>` +
+    (v && v.stats ? `<span class="stat">ROM <b>${v.stats.rom_words}</b> ${tr("stat.words")}</span>` : "");
+}
+
+// ---------------------------------------------------------------- validation
+function scheduleValidate() {
+  clearTimeout(S.valTimer);
+  $("#valState").textContent = tr("val.checking");
+  $("#valState").className = "valstate busy";
+  S.valTimer = setTimeout(validateNow, 350);
+}
+async function validateNow() {
+  const seq = ++S.valSeq;
+  let res;
+  try { res = await api("/api/validate", { model: M() }); }
+  catch (e) { res = { valid: false, error: e.message, items: [{ sev: "error", text: e.message, cells: [], sub: [] }] }; }
+  if (seq !== S.valSeq) return;
+  S.val = res;
+  S.sel = -1;
+  showValidation();
+  updateStats();
+  draw();
+}
+function showValidation() {
+  const v = S.val, st = $("#valState");
+  const errs = v.items.filter(i => i.sev === "error").length, warns = v.items.filter(i => i.sev === "warning").length;
+  st.className = "valstate " + (v.valid ? "ok" : "bad");
+  st.textContent = v.valid ? (warns ? tr("val.okWarn", warns) : tr("val.ok")) : tr("val.bad", errs);
+  $("#tabCheckBadge").textContent = v.valid ? (warns ? "⚠" : "✓") : "✕";
+  $("#tabCheckBadge").className = "badge " + (v.valid ? (warns ? "warn" : "ok") : "bad");
+  const ul = $("#valList");
+  ul.innerHTML = "";
+  v.items.forEach((it, i) => {
+    const li = document.createElement("li");
+    li.className = "vi " + it.sev + (i === S.sel ? " sel" : "");
+    const b = document.createElement("button");
+    b.innerHTML = `<span class="ico" aria-hidden="true">${it.sev === "error" ? "✕" : it.sev === "warning" ? "⚠" : "ℹ"}</span><span></span>`;
+    b.querySelector("span:last-child").textContent = trMsg(it.text.replace(/^! /, ""));
+    b.disabled = !it.cells.length;
+    b.addEventListener("click", () => {
+      S.sel = S.sel === i ? -1 : i;
+      showValidation();
+      if (S.sel >= 0 && it.cells.length) scrollToCell(...it.cells[0]);
+      draw();
+    });
+    li.appendChild(b);
+    if (it.sub && it.sub.length) {
+      const sub = document.createElement("div");
+      sub.className = "sub";
+      sub.textContent = it.sub.map(trMsg).join("\n");
+      li.appendChild(sub);
+    }
+    ul.appendChild(li);
+  });
+  if (v.stats) {
+    $("#valFacts").textContent = tr("val.facts", v.reach, (v.opened || []).map(g => g.toString(16).toUpperCase()).join(",") || "-",
+      v.stats.starts_with_sword ? tr("yes") : tr("no"));
+  } else $("#valFacts").textContent = "";
+}
+
+// ---------------------------------------------------------------- levels: load / save / new
+function updateTitle() {
+  const name = M() ? (M().header.name || "") : "";
+  document.title = (S.dirty ? "● " : "") + name + " — 1001 Nights · " + tr("app.title");
+  $("#btnSave").classList.toggle("attn", S.dirty);
+}
+function fillLevelSelect() {
+  const sel = $("#levelSel");
+  sel.innerHTML = "";
+  const og = (label, items) => {
+    if (!items.length) return;
+    const g = document.createElement("optgroup");
+    g.label = label;
+    for (const l of items) {
+      const o = document.createElement("option");
+      o.value = l.id;
+      o.textContent = (l.official ? l.id.replace(/^levels\/level0?/, "").replace(".txt", "") + ". " : "") + (l.name || l.id) + (l.error ? " ⚠" : "");
+      g.appendChild(o);
+    }
+    sel.appendChild(g);
+  };
+  og(tr("lv.mine"), S.levels.filter(l => !l.official));
+  og(tr("lv.official"), S.levels.filter(l => l.official));
+  if (S.id) sel.value = S.id;
+  else {
+    const o = document.createElement("option");
+    o.value = ""; o.textContent = tr("unsaved"); sel.prepend(o); sel.value = "";
+  }
+}
+function confirmDiscard() { return !S.dirty || confirm(tr("confirm.discard")); }
+async function loadLevel(id) {
+  const m = await busy(tr("busy.loading"), () => api("/api/level?id=" + encodeURIComponent(id)));
+  if (!m) return;
+  setModel(m, id, m.official);
+}
+function setModel(m, id, official) {
+  S.model = { header: m.header, order: m.order || [], notes: m.notes || [], rows: m.rows };
+  S.id = id; S.official = !!official; S.dirty = false;
+  S.undo = []; S.redo = []; S.val = null; S.sel = -1; S.cursor = null;
+  $("#valList").innerHTML = "";
+  $("#valFacts").textContent = "";
+  if (id) store.set("level", id);
+  fillLevelSelect();
+  fillLevelForm();
+  updateTitle();
+  updateStats();
+  draw();
+  // start with the rooms in view (the ring around them is for new rooms)
+  const sc = $("#scroller"), k = $("#map").getBoundingClientRect().width / $("#map").width;
+  const [x0, y0] = roomXY(0, 0);
+  sc.scrollLeft = Math.max(0, (x0 - 48) * k);
+  sc.scrollTop = Math.max(0, (y0 - 48) * k);
+  scheduleValidate();
+}
+async function save(asNew) {
+  if (!S.model) return;
+  if (!asNew && S.official && !confirm(tr("confirm.official"))) return;
+  const id = asNew ? null : S.id;
+  const r = await busy(tr("busy.saving"), () => api("/api/level/save", { id, model: M() }));
+  if (!r) return;
+  S.levels = r.levels;
+  S.id = r.id; S.official = r.id.startsWith("levels/"); S.dirty = false;
+  store.set("level", r.id);
+  fillLevelSelect(); fillLevelForm(); updateTitle(); fillCampaign();
+  toast(tr("msg.saved", r.id), "ok");
+}
+async function newLevel() {
+  if (!confirmDiscard()) return;
+  const d = $("#dlgNew");
+  $("#nName").value = "";
+  d.showModal();
+}
+async function createLevel() {
+  const body = { name: $("#nName").value || tr("new.defaultName"), theme: $("#nTheme").value,
+                 w: parseInt($("#nW").value, 10), h: parseInt($("#nH").value, 10) };
+  const r = await busy(tr("busy.saving"), () => api("/api/level/new", body));
+  if (!r) return;
+  S.levels = r.levels;
+  await loadLevel(r.id);
+  fillCampaign();
+  toast(tr("msg.created", r.id), "ok");
+}
+async function deleteLevel() {
+  if (!S.id || S.official) { toast(tr("msg.cantDelete"), "error"); return; }
+  if (!confirm(tr("confirm.deleteLevel", M().header.name || S.id))) return;
+  const r = await busy(tr("busy.saving"), () => api("/api/level/delete", { id: S.id }));
+  if (!r) return;
+  S.levels = r.levels;
+  S.dirty = false;
+  toast(tr("msg.deleted"), "ok");
+  await loadLevel(S.levels[0].id);
+  fillCampaign();
+}
+
+// ---------------------------------------------------------------- test / emulator
+function showBuildErrors(r) {
+  const errs = (r.errors || []).join("\n\n");
+  $("#dlgMsgTitle").textContent = tr("build.failed");
+  $("#dlgMsgBody").innerHTML = "";
+  const pre = document.createElement("pre");
+  pre.textContent = errs;
+  $("#dlgMsgBody").appendChild(pre);
+  $("#dlgMsg").showModal();
+}
+async function testLevel(start) {
+  if (S.val && !S.val.valid && !S.val.error && !confirm(tr("confirm.invalidTest"))) return;
+  const body = { id: S.id, model: M(), run: true };
+  if (start) body.start = start;
+  const r = await busy(tr("busy.building"), () => api("/api/test", body));
+  if (!r) return;
+  if (!r.ok) { showBuildErrors(r); return; }
+  toast(tr("msg.running"), "ok");
+}
+async function snapshotAt(h) {
+  const body = { id: S.id, model: M(), start: [h.R, h.C, 0], script: "wait 2\nshot" };
+  const r = await busy(tr("busy.snapshot"), () => api("/api/snapshot", body));
+  if (!r) return;
+  if (!r.ok) { showBuildErrors(r); return; }
+  $("#dlgMsgTitle").textContent = tr("snap.title", roomNumbers().get(h.gx + "," + h.gy));
+  const body2 = $("#dlgMsgBody");
+  body2.innerHTML = "";
+  for (const s of r.shots) {
+    const img = document.createElement("img");
+    img.src = "data:image/png;base64," + s;
+    img.alt = tr("snap.alt");
+    img.className = "snap";
+    body2.appendChild(img);
+  }
+  $("#dlgMsg").showModal();
+}
+
+// ---------------------------------------------------------------- campaigns
+function fillCampaign() {
+  const sel = $("#cSel");
+  const cur = S.campaign || store.get("campaign", "official");
+  sel.innerHTML = "";
+  for (const c of S.campaigns) {
+    const o = document.createElement("option");
+    o.value = c.id; o.textContent = c.official ? tr("camp.original") : c.name;
+    sel.appendChild(o);
+  }
+  sel.value = S.campaigns.some(c => c.id === cur) ? cur : "official";
+  S.campaign = sel.value;
+  const c = S.campaigns.find(x => x.id === S.campaign);
+  S.camp = { id: c.id, name: c.name, levels: c.levels.slice(), official: c.official, status: {} };
+  renderCampaign();
+}
+function renderCampaign() {
+  const c = S.camp;
+  $("#cName").value = c.official ? tr("camp.original") : c.name;
+  $("#cName").disabled = c.official;
+  $("#cOfficialNote").hidden = !c.official;
+  $$(".c-edit").forEach(b => { b.hidden = c.official; });
+  const ul = $("#cList");
+  ul.innerHTML = "";
+  c.levels.forEach((lid, i) => {
+    const l = S.levels.find(x => x.id === lid);
+    const li = document.createElement("li");
+    const st = c.status[lid];
+    li.innerHTML = `<span class="num">${i + 1}</span><span class="cst ${st === undefined ? "" : st ? "ok" : "bad"}" aria-label="${st === undefined ? "" : st ? tr("val.ok") : tr("val.invalid")}">${st === undefined ? "" : st ? "✓" : "✕"}</span><span class="cname"></span>`;
+    li.querySelector(".cname").textContent = l ? l.name : lid + " ?";
+    const btn = (label, aria, fn, dis) => {
+      const b = document.createElement("button");
+      b.textContent = label; b.setAttribute("aria-label", aria); b.title = aria; b.disabled = !!dis;
+      b.addEventListener("click", fn);
+      li.appendChild(b);
+    };
+    btn("✎", tr("camp.open"), () => { if (confirmDiscard()) loadLevel(lid); });
+    if (!c.official) {
+      btn("↑", tr("camp.up"), () => { [c.levels[i - 1], c.levels[i]] = [c.levels[i], c.levels[i - 1]]; c.dirty = true; renderCampaign(); }, i === 0);
+      btn("↓", tr("camp.down"), () => { [c.levels[i + 1], c.levels[i]] = [c.levels[i], c.levels[i + 1]]; c.dirty = true; renderCampaign(); }, i === c.levels.length - 1);
+      btn("✕", tr("camp.remove"), () => { c.levels.splice(i, 1); c.dirty = true; renderCampaign(); });
+    }
+    ul.appendChild(li);
+  });
+  const add = $("#cAddSel");
+  add.innerHTML = "";
+  for (const l of S.levels) {
+    const o = document.createElement("option");
+    o.value = l.id; o.textContent = (l.official ? "★ " : "") + (l.name || l.id);
+    add.appendChild(o);
+  }
+  $("#cSave").classList.toggle("attn", !!c.dirty);
+}
+async function saveCampaign() {
+  const c = S.camp;
+  const r = await busy(tr("busy.saving"), () => api("/api/campaign/save", { id: c.official ? null : c.id, name: $("#cName").value || "My campaign", levels: c.levels }));
+  if (!r) return;
+  S.campaigns = r.campaigns;
+  S.campaign = r.id; store.set("campaign", r.id);
+  fillCampaign();
+  toast(tr("msg.campSaved"), "ok");
+}
+async function checkCampaign() {
+  const c = S.camp;
+  await busy(tr("busy.checking"), async () => {
+    for (let i = 0; i < c.levels.length; i++) {
+      const lid = c.levels[i];
+      let ok = false;
+      try { ok = (await api("/api/validate", { id: lid, num: i + 1 })).valid; }
+      catch (e) { ok = false; }
+      c.status[lid] = ok;
+      renderCampaign();
+    }
+  });
+  const bad = c.levels.filter(l => !c.status[l]).length;
+  toast(bad ? tr("camp.someBad", bad) : tr("camp.allOk"), bad ? "error" : "ok");
+}
+async function buildCampaign(run) {
+  const c = S.camp;
+  if (c.dirty) { toast(tr("camp.saveFirst"), "error"); return; }
+  const r = await busy(tr("busy.building"), () => api("/api/campaign/build", { id: c.id, run }));
+  if (!r) return;
+  if (!r.ok) { showBuildErrors(r); return; }
+  const u = r.usage;
+  const el = $("#cResult");
+  el.hidden = false;
+  const seg = u.segments[2];
+  const pct = Math.round(100 * seg.used / seg.size);
+  el.innerHTML = `<div>${tr("camp.romOk")}</div><code class="path"></code>
+    <div class="meter" role="meter" aria-valuemin="0" aria-valuemax="${seg.size}" aria-valuenow="${seg.used}" aria-label="${tr("camp.space")}"><i style="width:${pct}%"></i></div>
+    <div class="small">${tr("camp.usage", u.levels_words, u.data_free)}</div>
+    <button id="cOpen">${tr("camp.openFolder")}</button>`;
+  el.querySelector(".path").textContent = r.rom;
+  $("#cOpen").addEventListener("click", () => api("/api/open-folder", { what: "build" }).catch(e => toast(e.message, "error")));
+  if (run) toast(tr("msg.running"), "ok");
+}
+function bindCampaign() {
+  $("#cSel").addEventListener("change", e => { S.campaign = e.target.value; store.set("campaign", S.campaign); fillCampaign(); });
+  $("#cNew").addEventListener("click", () => {
+    S.camp = { id: null, name: tr("camp.newName"), levels: S.camp.levels.slice(), official: false, status: {}, dirty: true };
+    renderCampaign();
+    $("#cName").focus(); $("#cName").select();
+  });
+  $("#cName").addEventListener("input", e => { S.camp.name = e.target.value; S.camp.dirty = true; $("#cSave").classList.add("attn"); });
+  $("#cAdd").addEventListener("click", () => { S.camp.levels.push($("#cAddSel").value); S.camp.dirty = true; renderCampaign(); });
+  $("#cAddCur").addEventListener("click", () => {
+    if (!S.id) { toast(tr("msg.saveFirst"), "error"); return; }
+    S.camp.levels.push(S.id); S.camp.dirty = true; renderCampaign();
+  });
+  $("#cSave").addEventListener("click", saveCampaign);
+  $("#cDel").addEventListener("click", async () => {
+    if (!S.camp.id || !confirm(tr("confirm.deleteCamp"))) return;
+    const r = await busy(tr("busy.saving"), () => api("/api/campaign/delete", { id: S.camp.id }));
+    if (!r) return;
+    S.campaigns = r.campaigns; S.campaign = "official"; fillCampaign();
+  });
+  $("#cCheck").addEventListener("click", checkCampaign);
+  $("#cBuild").addEventListener("click", () => buildCampaign(false));
+  $("#cPlay").addEventListener("click", () => buildCampaign(true));
+}
+
+// ---------------------------------------------------------------- help
+function showHelp() {
+  $("#helpBody").innerHTML = tr("help.html");
+  const pre = document.createElement("pre");
+  pre.className = "ref";
+  pre.textContent = S.info.reference;
+  const det = document.createElement("details");
+  const sm = document.createElement("summary");
+  sm.textContent = tr("help.ref");
+  det.appendChild(sm); det.appendChild(pre);
+  $("#helpBody").appendChild(det);
+  const tools = document.createElement("p");
+  tools.className = "small";
+  tools.textContent = tr("help.tools") + " " + Object.entries(S.info.tools).map(([k, v]) => `${k}: ${v.found ? "✓" : "✕ " + v.path}`).join(" · ");
+  $("#helpBody").appendChild(tools);
+  $("#dlgHelp").showModal();
+}
+
+// ---------------------------------------------------------------- i18n plumbing
+function applyLang() {
+  document.documentElement.lang = S.lang === "pt" ? "pt-BR" : "en";
+  for (const el of $$("[data-i18n]")) el.textContent = tr(el.dataset.i18n);
+  for (const el of $$("[data-i18n-title]")) {
+    el.title = tr(el.dataset.i18nTitle);
+    if (el.classList.contains("icon")) el.setAttribute("aria-label", tr(el.dataset.i18nTitle));
+  }
+  for (const el of $$("[data-i18n-ph]")) el.placeholder = tr(el.dataset.i18nPh);
+  $("#btnLang").textContent = S.lang === "pt" ? "EN" : "PT";
+  if (S.info) { buildPalette(); fillLevelSelect(); fillCampaign(); if (S.val) showValidation(); updateStats(); updateTitle(); draw(); }
+}
+
+// ---------------------------------------------------------------- start
+async function main() {
+  S.lang = store.get("lang", (navigator.language || "en").toLowerCase().startsWith("pt") ? "pt" : "en");
+  applyLang();
+  try {
+    [S.info, S.gfx] = await Promise.all([api("/api/info"), api("/api/gfx")]);
+    const lv = await api("/api/levels");
+    S.levels = lv.levels; S.campaigns = lv.campaigns;
+  } catch (e) {
+    document.body.innerHTML = `<p class="fatal">${tr("msg.noServer")}<br><code>${e.message}</code></p>`;
+    return;
+  }
+  Render.init(S.gfx);
+  buildPalette();
+  bindMap(); bindLevelForm(); bindCampaign();
+  // toolbar
+  $("#btnNew").addEventListener("click", newLevel);
+  $("#btnSave").addEventListener("click", () => save(false));
+  $("#btnSaveAs").addEventListener("click", () => save(true));
+  $("#btnDel").addEventListener("click", deleteLevel);
+  $("#btnUndo").addEventListener("click", undo);
+  $("#btnRedo").addEventListener("click", redo);
+  $("#btnTest").addEventListener("click", () => testLevel(null));
+  $("#btnHelp").addEventListener("click", showHelp);
+  $("#btnLang").addEventListener("click", () => { S.lang = S.lang === "pt" ? "en" : "pt"; store.set("lang", S.lang); applyLang(); });
+  $("#levelSel").addEventListener("change", e => {
+    if (!confirmDiscard()) { e.target.value = S.id || ""; return; }
+    loadLevel(e.target.value);
+  });
+  $("#zoomIn").addEventListener("click", () => setZoom(S.zoom + 1));
+  $("#zoomOut").addEventListener("click", () => setZoom(S.zoom - 1));
+  $("#zoomLabel").textContent = S.zoom + "×";
+  for (const k of Object.keys(S.show)) {
+    const cb = $("#show-" + k);
+    if (!cb) continue;
+    cb.checked = S.show[k];
+    cb.addEventListener("change", () => { S.show[k] = cb.checked; store.set("show", S.show); draw(); });
+  }
+  $("#newCreate").addEventListener("click", e => { e.preventDefault(); $("#dlgNew").close(); createLevel(); });
+  for (const b of $$("[data-close]")) b.addEventListener("click", () => b.closest("dialog").close());
+  // tabs
+  for (const t of $$("[role=tab]")) {
+    t.addEventListener("click", () => {
+      for (const o of $$("[role=tab]")) { o.setAttribute("aria-selected", o === t ? "true" : "false"); $("#" + o.getAttribute("aria-controls")).hidden = o !== t; }
+      store.set("tab", t.id);
+    });
+  }
+  const tab = $("#" + store.get("tab", "tabLevel"));
+  if (tab) tab.click();
+  // keyboard
+  document.addEventListener("keydown", e => {
+    const inField = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(false); return; }
+    if (inField) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); }
+    else if (e.key === "+" || e.key === "=") setZoom(S.zoom + 1);
+    else if (e.key === "-") setZoom(S.zoom - 1);
+    else if (e.key === "Escape") { hideMenu(); S.rectFrom = null; draw(); }
+    else if (e.key === "F5" && !e.ctrlKey) { e.preventDefault(); testLevel(null); }
+  });
+  document.addEventListener("pointerdown", e => { if (!e.target.closest("#ctxmenu")) hideMenu(); });
+  addEventListener("beforeunload", e => { if (S.dirty) { e.preventDefault(); e.returnValue = ""; } });
+  fillCampaign();
+  const last = store.get("level", null);
+  const first = S.levels.find(l => l.id === last) || S.levels.find(l => !l.official) || S.levels[0];
+  if (first) await loadLevel(first.id);
+}
+main();

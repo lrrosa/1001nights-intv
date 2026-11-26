@@ -18,7 +18,7 @@ LEVEL_TABLE:
 ;; ---- Level 1: THE DUNGEON (15 rooms, 6 objects, 2 gates)
 LVL1:
         DECLE   0, 0, 1, 22, 15
-        DECLE   LVL1_R, LVL1_K, LVL1_G, 6, LVL1_O, LVL1_T, LVL1_N
+        DECLE   LVL1_R, LVL1_K, LVL1_G, 6, LVL1_O, LVL1_T, LVL1_N, 0
 LVL1_N:
         DECLE   84, 72, 69, 32, 68, 85, 78, 71, 69, 79, 78, 0
 LVL1_R:
@@ -70,7 +70,7 @@ LVL1_T:
 ;; ---- Level 2: THE CELLS (16 rooms, 3 objects, 2 gates)
 LVL2:
         DECLE   0, 1, 1, 21, 16
-        DECLE   LVL2_R, LVL2_K, LVL2_G, 3, LVL2_O, LVL2_T, LVL2_N
+        DECLE   LVL2_R, LVL2_K, LVL2_G, 3, LVL2_O, LVL2_T, LVL2_N, 1
 LVL2_N:
         DECLE   84, 72, 69, 32, 67, 69, 76, 76, 83, 0
 LVL2_R:
@@ -121,7 +121,7 @@ LVL2_T:
 ;; ---- Level 3: THE BLADE HALL (15 rooms, 6 objects, 2 gates)
 LVL3:
         DECLE   0, 1, 1, 21, 15
-        DECLE   LVL3_R, LVL3_K, LVL3_G, 6, LVL3_O, LVL3_T, LVL3_N
+        DECLE   LVL3_R, LVL3_K, LVL3_G, 6, LVL3_O, LVL3_T, LVL3_N, 1
 LVL3_N:
         DECLE   84, 72, 69, 32, 66, 76, 65, 68, 69, 32, 72, 65, 76, 76, 0
 LVL3_R:
@@ -173,7 +173,7 @@ LVL3_T:
 ;; ---- Level 4: THE CALIPH'S HALLS (15 rooms, 9 objects, 3 gates)
 LVL4:
         DECLE   1, 2, 1, 1, 15
-        DECLE   LVL4_R, LVL4_K, LVL4_G, 9, LVL4_O, LVL4_T, LVL4_N
+        DECLE   LVL4_R, LVL4_K, LVL4_G, 9, LVL4_O, LVL4_T, LVL4_N, 1
 LVL4_N:
         DECLE   84, 72, 69, 32, 67, 65, 76, 73, 80, 72, 39, 83, 32, 72, 65, 76, 76, 83, 0
 LVL4_R:
@@ -228,7 +228,7 @@ LVL4_T:
 ;; ---- Level 5: THE GARDEN TERRACE (15 rooms, 5 objects, 2 gates)
 LVL5:
         DECLE   1, 2, 15, 283, 15
-        DECLE   LVL5_R, LVL5_K, LVL5_G, 5, LVL5_O, LVL5_T, LVL5_N
+        DECLE   LVL5_R, LVL5_K, LVL5_G, 5, LVL5_O, LVL5_T, LVL5_N, 1
 LVL5_N:
         DECLE   84, 72, 69, 32, 71, 65, 82, 68, 69, 78, 32, 84, 69, 82, 82, 65, 67, 69, 0
 LVL5_R:
@@ -279,7 +279,7 @@ LVL5_T:
 ;; ---- Level 6: THE TREASURY (16 rooms, 5 objects, 2 gates)
 LVL6:
         DECLE   1, 3, 1, 21, 16
-        DECLE   LVL6_R, LVL6_K, LVL6_G, 5, LVL6_O, LVL6_T, LVL6_N
+        DECLE   LVL6_R, LVL6_K, LVL6_G, 5, LVL6_O, LVL6_T, LVL6_N, 1
 LVL6_N:
         DECLE   84, 72, 69, 32, 84, 82, 69, 65, 83, 85, 82, 89, 0
 LVL6_R:
@@ -332,7 +332,7 @@ LVL6_T:
 ;; ---- Level 7: THE OLD CISTERN (15 rooms, 9 objects, 1 gates)
 LVL7:
         DECLE   0, 3, 1, 21, 15
-        DECLE   LVL7_R, LVL7_K, LVL7_G, 9, LVL7_O, LVL7_T, LVL7_N
+        DECLE   LVL7_R, LVL7_K, LVL7_G, 9, LVL7_O, LVL7_T, LVL7_N, 1
 LVL7_N:
         DECLE   84, 72, 69, 32, 79, 76, 68, 32, 67, 73, 83, 84, 69, 82, 78, 0
 LVL7_R:
@@ -387,7 +387,7 @@ LVL7_T:
 ;; ---- Level 8: THE BARRACKS (15 rooms, 5 objects, 3 gates)
 LVL8:
         DECLE   1, 4, 1, 21, 15
-        DECLE   LVL8_R, LVL8_K, LVL8_G, 5, LVL8_O, LVL8_T, LVL8_N
+        DECLE   LVL8_R, LVL8_K, LVL8_G, 5, LVL8_O, LVL8_T, LVL8_N, 1
 LVL8_N:
         DECLE   84, 72, 69, 32, 66, 65, 82, 82, 65, 67, 75, 83, 0
 LVL8_R:
@@ -438,7 +438,7 @@ LVL8_T:
 ;; ---- Level 9: THE CATACOMBS (16 rooms, 3 objects, 4 gates)
 LVL9:
         DECLE   0, 4, 1, 21, 16
-        DECLE   LVL9_R, LVL9_K, LVL9_G, 3, LVL9_O, LVL9_T, LVL9_N
+        DECLE   LVL9_R, LVL9_K, LVL9_G, 3, LVL9_O, LVL9_T, LVL9_N, 1
 LVL9_N:
         DECLE   84, 72, 69, 32, 67, 65, 84, 65, 67, 79, 77, 66, 83, 0
 LVL9_R:
@@ -489,7 +489,7 @@ LVL9_T:
 ;; ---- Level 10: THE TOWER STAIR (15 rooms, 5 objects, 2 gates)
 LVL10:
         DECLE   2, 5, 13, 21, 15
-        DECLE   LVL10_R, LVL10_K, LVL10_G, 5, LVL10_O, LVL10_T, LVL10_N
+        DECLE   LVL10_R, LVL10_K, LVL10_G, 5, LVL10_O, LVL10_T, LVL10_N, 1
 LVL10_N:
         DECLE   84, 72, 69, 32, 84, 79, 87, 69, 82, 32, 83, 84, 65, 73, 82, 0
 LVL10_R:
@@ -540,7 +540,7 @@ LVL10_T:
 ;; ---- Level 11: AZHDAR'S WORKSHOP (16 rooms, 6 objects, 2 gates)
 LVL11:
         DECLE   2, 6, 1, 21, 16
-        DECLE   LVL11_R, LVL11_K, LVL11_G, 6, LVL11_O, LVL11_T, LVL11_N
+        DECLE   LVL11_R, LVL11_K, LVL11_G, 6, LVL11_O, LVL11_T, LVL11_N, 1
 LVL11_N:
         DECLE   65, 90, 72, 68, 65, 82, 39, 83, 32, 87, 79, 82, 75, 83, 72, 79, 80, 0
 LVL11_R:
@@ -594,7 +594,7 @@ LVL11_T:
 ;; ---- Level 12: THE MOONLIT SPIRE (15 rooms, 5 objects, 2 gates)
 LVL12:
         DECLE   2, 7, 15, 283, 15
-        DECLE   LVL12_R, LVL12_K, LVL12_G, 5, LVL12_O, LVL12_T, LVL12_N
+        DECLE   LVL12_R, LVL12_K, LVL12_G, 5, LVL12_O, LVL12_T, LVL12_N, 3
 LVL12_N:
         DECLE   84, 72, 69, 32, 77, 79, 79, 78, 76, 73, 84, 32, 83, 80, 73, 82, 69, 0
 LVL12_R:

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "nights-levels": {
+      "command": "python",
+      "args": ["editor/mcp_server.py"]
+    }
+  }
+}

@@ -13,6 +13,7 @@
         CFGVAR  "description" = "A cinematic platform adventure."
 
         INCLUDE "consts.asm"
+        INCLUDE "opts.asm"
         INCLUDE "ram.asm"
 
 ; UPLOAD32 -- unpack 32 packed words (64 GRAM rows) from @R5 to @R4 (inline)
@@ -78,6 +79,9 @@ START:  DIS
         CALL    SLAB_INIT
         CALL    VID_ON
 
+        IF TEST_MODE
+        B       GAME_NEW            ; editor test build: straight into play
+        ENDI
         B       TITLE_SCREEN
 
 ;; ======================================================================== ;;

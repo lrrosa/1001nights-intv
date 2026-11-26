@@ -45,12 +45,10 @@ LEVEL_RESTART: PROC
         MVI     LVLMAXHP, R0
         MVO     R0, PL8 + O_MAXHP
         CALL    INIT_LEVEL
-        CLRR    R0
-        MVI     LEVEL, R1
-        TSTR    R1
-        BEQ     @@s
-        MVII    #1, R0              ; the sword is kept after level 1
-@@s:    MVO     R0, HASSWORD
+        MVII    #LH_FLAGS, R0       ; the sword is kept unless the level
+        CALL    LVLF                ; hides one to be found (level 1)
+        ANDI    #LF_SWORD, R0
+        MVO     R0, HASSWORD
         CLRR    R0
         MVO     R0, GSTATE
         MVO     R0, GSTMR

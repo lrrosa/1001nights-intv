@@ -15,6 +15,11 @@ LH_NOBJS    EQU     8
 LH_OBJS     EQU     9
 LH_GATES    EQU     10
 LH_NAME     EQU     11
+LH_FLAGS    EQU     12
+
+; level flags (LH_FLAGS, from the level file's header)
+LF_SWORD    EQU     1               ; the prince starts with his sword
+LF_SORCERER EQU     2               ; the strong guard is the sorcerer
 
 ;; LVLF -- R0 = level header field #R0
 LVLF:   PROC

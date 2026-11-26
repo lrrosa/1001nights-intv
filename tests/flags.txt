@@ -1,0 +1,35 @@
+r 1500000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 300000
+e {DBG_IN} 20
+r 60000
+e {DBG_IN} 0
+r 600000
+r 19200
+m {HASSWORD} 1
+e {LEVEL} A
+e {GSTATE} 2
+r 144000
+e {DBG_IN} 20
+r 9600
+e {DBG_IN} 0
+r 96000
+m {HASSWORD} 1
+e {DBG_ROOM} 2
+r 38400
+vs
+m {GU8} 16

@@ -106,11 +106,13 @@ SPAWN_GUARD: PROC
         INCR    R0
         TSTR    R1
         BEQ     @@k
-        MVII    #6, R0
-        MVI     LEVEL, R2
-        CMPI    #11, R2
-        BNEQ    @@k
-        MVII    #7, R0              ; the sorcerer himself
+        MVII    #LH_FLAGS, R0       ; a strong guard: the sorcerer himself
+        CALL    LVLF                ; on the level flagged for him
+        ANDI    #LF_SORCERER, R0
+        BEQ     @@st
+        MVII    #7, R0
+        B       @@k
+@@st:   MVII    #6, R0
 @@k:    MVO     R0, GU8 + O_KIND
         MVII    #A_FIGHT, R0
         MVO     R0, GU8 + O_ACT

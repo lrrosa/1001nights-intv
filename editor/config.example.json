@@ -1,0 +1,8 @@
+{
+  "as1600": "../../jzintv/bin/as1600.exe",
+  "jzintv": "../../jzintv/bin/jzintv.exe",
+  "exec": "../../exec.bin",
+  "grom": "../../grom.bin",
+  "jzintv_args": ["-z3"],
+  "port": 8611
+}

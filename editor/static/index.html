@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1001 Nights · Level Editor</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1c3 2 5 4 5 7a5 5 0 0 1-10 0c0-3 2-5 5-7z' fill='%23f0b429'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#map" data-i18n="level">Level</a>
+<header class="top">
+  <div class="brand"><span class="moon" aria-hidden="true">☾</span> 1001 Nights <small data-i18n="app.title">Level Editor</small></div>
+  <div class="group">
+    <label for="levelSel" class="sr" data-i18n="level">Level</label>
+    <select id="levelSel"></select>
+    <button id="btnNew" data-i18n="btn.new">New</button>
+    <button id="btnSave" data-i18n="btn.save">Save</button>
+    <button id="btnSaveAs" data-i18n="btn.saveAs">Save copy</button>
+    <button id="btnDel" data-i18n="btn.delete">Delete</button>
+  </div>
+  <div class="group">
+    <button id="btnUndo" class="icon" data-i18n-title="btn.undo">↶</button>
+    <button id="btnRedo" class="icon" data-i18n-title="btn.redo">↷</button>
+  </div>
+  <div class="group">
+    <button id="btnTest" class="primary" data-i18n-title="btn.testTip"><span aria-hidden="true">▶ </span><span data-i18n="btn.test">Test level</span></button>
+  </div>
+  <div class="spacer"></div>
+  <div class="group">
+    <button id="btnLang" class="icon" data-i18n-title="btn.lang">EN</button>
+    <button id="btnHelp" class="icon" data-i18n-title="btn.help">?</button>
+  </div>
+</header>
+
+<main>
+  <aside id="palette" aria-labelledby="palTitle">
+    <h2 id="palTitle" class="sr" data-i18n="palette">Pieces</h2>
+    <div id="palette-items"></div>
+    <div id="idpick" hidden>
+      <h3 id="idLabel">Id</h3>
+      <div id="idbtns"></div>
+    </div>
+    <div class="toolinfo">
+      <b id="toolName"></b>
+      <p id="toolNote"></p>
+    </div>
+  </aside>
+
+  <section id="mapWrap">
+    <div class="maptools">
+      <button id="zoomOut" class="icon" data-i18n-title="zoomOut">−</button>
+      <span id="zoomLabel" aria-live="polite">2×</span>
+      <button id="zoomIn" class="icon" data-i18n-title="zoomIn">+</button>
+      <span class="sep"></span>
+      <label><input type="checkbox" id="show-grid"> <span data-i18n="show.grid">Grid</span></label>
+      <label><input type="checkbox" id="show-ids"> <span data-i18n="show.ids">Ids</span></label>
+      <label data-i18n-title="show.linksTip"><input type="checkbox" id="show-links"> <span data-i18n="show.links">Links</span></label>
+      <label data-i18n-title="show.reachTip"><input type="checkbox" id="show-reach"> <span data-i18n="show.reach">Reach</span></label>
+      <label data-i18n-title="show.routeTip"><input type="checkbox" id="show-route"> <span data-i18n="show.route">Route</span></label>
+      <span class="spacer"></span>
+      <div id="stats"></div>
+    </div>
+    <div id="scroller"><canvas id="map" tabindex="0" role="application" aria-describedby="hover" aria-label="Map"></canvas></div>
+  </section>
+
+  <aside id="side">
+    <div role="tablist" class="tabs">
+      <button role="tab" id="tabLevel" aria-controls="pLevel" aria-selected="true" data-i18n="tab.level">Level</button>
+      <button role="tab" id="tabCheck" aria-controls="pCheck" aria-selected="false"><span data-i18n="tab.check">Check</span> <span id="tabCheckBadge" class="badge"></span></button>
+      <button role="tab" id="tabCamp" aria-controls="pCamp" aria-selected="false" data-i18n="tab.campaign">Campaign</button>
+    </div>
+
+    <div role="tabpanel" id="pLevel" aria-labelledby="tabLevel">
+      <p id="officialNote" class="note" hidden data-i18n="official.note"></p>
+      <label class="field"><span data-i18n="f.name">Name</span><input id="fName" maxlength="20" autocomplete="off" spellcheck="false"></label>
+      <label class="field"><span data-i18n="f.theme">Theme</span>
+        <select id="fTheme">
+          <option value="dungeon" data-i18n="theme.dungeon">Dungeon</option>
+          <option value="palace" data-i18n="theme.palace">Palace</option>
+          <option value="tower" data-i18n="theme.tower">Tower</option>
+        </select></label>
+      <label class="field"><span><span data-i18n="f.guard">Guard skill</span>: <b id="fGuardV">0</b></span><input id="fGuard" type="range" min="0" max="7" step="1"></label>
+      <label class="field"><span data-i18n="f.sword">Sword</span>
+        <select id="fSword">
+          <option value="auto" data-i18n="sword.auto">auto</option>
+          <option value="yes" data-i18n="sword.yes">yes</option>
+          <option value="no" data-i18n="sword.no">no</option>
+        </select></label>
+      <label class="check"><input type="checkbox" id="fSorc"> <span data-i18n="f.sorc">Sorcerer</span></label>
+      <label class="field"><span data-i18n="f.notes">Notes</span><textarea id="fNotes" rows="5"></textarea></label>
+      <p class="small"><span data-i18n="f.file">File:</span> <code id="fId"></code></p>
+    </div>
+
+    <div role="tabpanel" id="pCheck" aria-labelledby="tabCheck" hidden>
+      <div id="valState" class="valstate" role="status" aria-live="polite"></div>
+      <p class="small" data-i18n="val.help"></p>
+      <ul id="valList"></ul>
+      <p id="valFacts" class="small"></p>
+    </div>
+
+    <div role="tabpanel" id="pCamp" aria-labelledby="tabCamp" hidden>
+      <p class="small" data-i18n="camp.title"></p>
+      <div class="row">
+        <select id="cSel" aria-label="Campaign"></select>
+        <button id="cNew" data-i18n="camp.new">New campaign</button>
+      </div>
+      <label class="field"><span data-i18n="camp.name">Name</span><input id="cName" autocomplete="off"></label>
+      <p id="cOfficialNote" class="note" hidden data-i18n="camp.officialNote"></p>
+      <ol id="cList"></ol>
+      <div class="row c-edit">
+        <select id="cAddSel" aria-label="Level"></select>
+        <button id="cAdd" data-i18n="camp.add">Add</button>
+      </div>
+      <div class="row c-edit">
+        <button id="cAddCur" data-i18n="camp.addCur">Add the open level</button>
+      </div>
+      <div class="row">
+        <button id="cSave" class="c-edit" data-i18n="camp.save">Save</button>
+        <button id="cDel" class="c-edit" data-i18n="camp.delete">Delete</button>
+        <button id="cCheck" data-i18n="camp.check">Check all</button>
+      </div>
+      <div class="row">
+        <button id="cBuild" data-i18n="camp.build">Build ROM</button>
+        <button id="cPlay" class="primary" data-i18n="camp.play">Play</button>
+      </div>
+      <div id="cResult" class="result" hidden></div>
+    </div>
+  </aside>
+</main>
+
+<footer><span id="hover" aria-live="polite"></span></footer>
+
+<div id="ctxmenu" role="menu" hidden></div>
+<div id="busy" role="status" hidden></div>
+<div id="toasts" aria-live="assertive"></div>
+
+<dialog id="dlgNew">
+  <form method="dialog">
+    <h2 data-i18n="new.title">New level</h2>
+    <label class="field"><span data-i18n="new.name">Name</span><input id="nName" maxlength="20" data-i18n-ph="new.defaultName" autocomplete="off"></label>
+    <label class="field"><span data-i18n="new.theme">Theme</span>
+      <select id="nTheme">
+        <option value="dungeon" data-i18n="theme.dungeon">Dungeon</option>
+        <option value="palace" data-i18n="theme.palace">Palace</option>
+        <option value="tower" data-i18n="theme.tower">Tower</option>
+      </select></label>
+    <fieldset class="field"><legend data-i18n="new.size">Size</legend>
+      <label><span data-i18n="new.w">width</span> <input id="nW" type="number" min="1" max="6" value="3"></label>
+      <label><span data-i18n="new.h">height</span> <input id="nH" type="number" min="1" max="5" value="1"></label>
+    </fieldset>
+    <div class="row end">
+      <button value="cancel" data-i18n="cancel">Cancel</button>
+      <button id="newCreate" class="primary" data-i18n="new.create">Create</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgMsg">
+  <h2 id="dlgMsgTitle"></h2>
+  <div id="dlgMsgBody"></div>
+  <div class="row end"><button data-close data-i18n="close">Close</button></div>
+</dialog>
+
+<dialog id="dlgHelp" class="wide">
+  <h2 data-i18n="help.title">Help</h2>
+  <div id="helpBody"></div>
+  <div class="row end"><button data-close data-i18n="close">Close</button></div>
+</dialog>
+
+<script src="i18n.js"></script>
+<script src="render.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

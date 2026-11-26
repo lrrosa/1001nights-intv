@@ -8,3 +8,8 @@ __pycache__/
 
 # Windows shortcuts (machine-specific)
 *.lnk
+
+# Level editor: local settings and deleted levels/campaigns
+editor/config.json
+mylevels/.trash/
+campaigns/.trash/
