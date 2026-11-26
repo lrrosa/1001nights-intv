@@ -143,11 +143,11 @@ SEQ_RJUMP:                          ; running jump: 56 px forward
         SACT    A_AIR               ; take-off counts as airborne, so a press
         SF      FR_RJ0, 7, 0        ; right at the edge still jumps
         SF      FR_RJ1, 7, -4       ; crouch, push off
-        SF      FR_RJ2, 7, -4
-        SF      FR_RJ3, 7, -2
-        SF      FR_JUMPAIR, 7, 0
-        SF      FR_JUMPAIR, 7, 2
-        SF      FR_RJ3, 7, 4
+        SF      FR_RJ2, 7, -4       ; legs open: front knee high
+        SF      FR_RJ4, 7, -2
+        SF      FR_RJ4, 7, 0
+        SF      FR_RJ2, 7, 2
+        SF      FR_RJ3, 7, 4        ; front foot reaching for the floor
         SF      FR_RJ1, 7, 4
         SEVT    EV_LAND
         SACT    A_RUN

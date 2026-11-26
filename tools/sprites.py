@@ -55,11 +55,14 @@ LETTER = {'S': SKIN, 'F': SHOES, 'C': CLOTH, 'T': CLOTH, 'P': PANTS, 'W': STEEL}
 class Canvas:
     def __init__(self):
         self.px = [[0] * W for _ in range(H)]
+        self.clip = set()           # pixels that fell outside the box
 
     def set(self, x, y, lab):
         x = int(math.floor(x + 0.5)); y = int(math.floor(y + 0.5))
         if 0 <= x < W and 0 <= y < H:
             self.px[y][x] = lab
+        else:
+            self.clip.add((x, y))
 
     def disc(self, x, y, r, lab):
         for yy in range(int(math.floor(y - r - 1)), int(math.ceil(y + r + 1)) + 1):
@@ -67,6 +70,8 @@ class Canvas:
                 if (xx - x) ** 2 + (yy - y) ** 2 <= r * r + 0.15:
                     if 0 <= xx < W and 0 <= yy < H:
                         self.px[yy][xx] = lab
+                    else:
+                        self.clip.add((xx, yy))
 
     def thick(self, a, b, r, lab, r1=None):
         """stroke from a to b, radius r (tapering to r1 at b if given)"""
@@ -223,10 +228,13 @@ def from_ascii(rows, anchor=7, bottom=FEET_ROW):
 
 
 F = []
+CLIPPED = []
 
 
 def add(name, cv):
     F.append((name, cv[0], cv[1]))
+    if len(cv[0].clip) > 8:          # a stroke's fringe or a toe is fine
+        CLIPPED.append("%s: %d px outside the 16x32 box" % (name, len(cv[0].clip)))
 
 
 # ---- climbing onto a ledge ------------------------------------------------
@@ -314,21 +322,39 @@ AIR = 15.5   # nominal hip row for airborne frames
 add("STAND",   pose(lean=2, tf=5, tb=-5, af=6, ef=6, ab=-8, eb=8))
 add("TURN",    pose(lean=0, tf=3, tb=-3, af=-20, ef=40, ab=20, eb=-30))
 add("BUMP",    pose(lean=-12, tf=12, tb=-8, kb=10, af=40, ef=30, ab=-30, eb=10))
-# Run cycle: two strides in 6 frames, each passing (stance knee bent) ->
-# push-off (both feet off the floor, body 2 px up) -> contact.
-RUNLIFT = (0, 2, 0, 0, 2, 0)
+# Poses that need the whole 16 px width (open legs) slide the body inside
+# the box: fit_x picks the hip column (the anchor follows, so the figure
+# stays put on screen) that keeps every pixel inside.
+def fit_x(y, **kw):
+    best = None
+    for hx2 in range(6, 23):                # hip x 3.0 .. 11.0
+        hx = hx2 / 2.0
+        cv = pose(hip=(hx, y), anchor=int(math.floor(hx)), **kw)
+        key = (len(cv[0].clip), abs(hx - 7))
+        if best is None or key < best[0]:
+            best = (key, cv)
+    return best[1]
+
+
+# Run cycle: two strides in 6 frames.  Each stride: passing (the swing leg
+# comes through with the knee high, stance knee bent), push-off (swing knee
+# up in front, stance leg extended behind, both feet off the floor, body
+# 2 px up), contact (front leg reaching out, back heel kicked up).
+#            lift  swing thigh, knee  other thigh, knee
+RUN_PHASES = ((0,  15, 95,   0, 30),
+              (2,  50, 65, -38, 12),
+              (0,  38, 12, -22, 85))
+RUNLIFT = tuple(RUN_PHASES[i % 3][0] for i in range(6))
 
 
 def run_params(i):
-    ph = i * 60.0
-    s = math.sin(rad(ph)); s2 = math.sin(rad(ph + 180))
-    # the knee never straightens: ~35 deg while the leg reaches forward and
-    # pushes, up to ~85 deg while it swings through
-    kf = 35 + 50 * max(0.0, math.cos(rad(ph)))
-    kb = 35 + 50 * max(0.0, math.cos(rad(ph + 180)))
-    # arms pump close to the body: the elbow bends more as the arm comes
-    # forward, so the hand stays near the chest
-    return dict(lean=16, tf=36 * s, kf=kf, tb=36 * s2, kb=kb,
+    lift, ta, ka, tb_, kb_ = RUN_PHASES[i % 3]
+    if i >= 3:                              # second stride: the legs swap
+        ta, ka, tb_, kb_ = tb_, kb_, ta, ka
+    s = math.sin(rad(i * 60.0)); s2 = -s
+    # arms pump close to the body, opposite to the legs: the elbow bends
+    # more as the arm comes forward, so the hand stays near the chest
+    return dict(lean=18, tf=ta, kf=ka, tb=tb_, kb=kb_,
                 af=-22 * s - 8, ef=90 - 30 * s, ab=-22 * s2 - 8, eb=90 - 30 * s2)
 
 
@@ -341,9 +367,9 @@ for i in range(1, 6):
     q = {k: _st[k] + (_r6[k] - _st[k]) * t for k in _st}
     q["kb"] += 45 * math.sin(math.pi * t)        # the stepping knee lifts
     q["lean"] = 2 + 16 * math.sin(math.pi / 2 * t)
-    add("RS%d" % i, pose(**q))
+    add("RS%d" % i, fit_x(15.5, **q))
 for i in range(6):
-    add("RUN%d" % (i + 1), pose(lift=RUNLIFT[i], **run_params(i)))
+    add("RUN%d" % (i + 1), fit_x(15.5, lift=RUNLIFT[i], **run_params(i)))
 # Stop: plant the front foot, skid leaning back with the arms out, rise.
 add("STOP1",   pose(lean=-4, tf=30, kf=5, tb=-25, kb=45, af=25, ef=30, ab=-25, eb=30))
 add("STOP2",   pose(lean=-10, tf=42, kf=0, tb=-18, kb=55, af=38, ef=20, ab=-15, eb=20))
@@ -382,10 +408,12 @@ add("SJ2",     pose(lean=30, tf=10, kf=0, tb=-30, kb=10, af=120, ef=10, ab=110, 
 add("SJ3",     pose(lean=20, tf=60, kf=50, tb=-20, kb=60, af=100, ef=30, ab=80, eb=30, ground=False, hip=(6, AIR)))
 add("SJ4",     pose(lean=10, tf=40, kf=30, tb=20, kb=60, af=60, ef=30, ab=40, eb=30, ground=False, hip=(7, AIR + 1)))
 # Running jump: crouch on the last stride, push off, fly, land
-add("RJ0",     pose(lean=22, tf=40, kf=75, tb=-30, kb=55, af=-35, ef=40, ab=-50, eb=30))
-add("RJ1",     pose(lean=25, tf=60, kf=60, tb=-40, kb=20, af=70, ef=20, ab=-50, eb=20))
-add("RJ2",     pose(lean=22, tf=75, kf=20, tb=-60, kb=30, af=90, ef=20, ab=-40, eb=30, ground=False, hip=(7, AIR - 1)))
-add("RJ3",     pose(lean=15, tf=55, kf=30, tb=-35, kb=50, af=70, ef=30, ab=-20, eb=30, ground=False, hip=(7, AIR)))
+add("RJ0",     fit_x(15.5, lean=22, tf=40, kf=75, tb=-30, kb=55, af=-35, ef=40, ab=-50, eb=30))
+add("RJ1",     fit_x(15.5, lean=25, tf=60, kf=60, tb=-40, kb=20, af=55, ef=45, ab=-50, eb=20))
+# in the air: front arm forward at shoulder height, back arm behind
+add("RJ2",     fit_x(AIR - 1, lean=18, tf=80, kf=50, tb=-22, kb=10, af=70, ef=30, ab=-45, eb=20, ground=False))
+add("RJ4",     fit_x(AIR - 1, lean=12, tf=80, kf=46, tb=-16, kb=8, af=75, ef=25, ab=-50, eb=20, ground=False))
+add("RJ3",     fit_x(AIR, lean=10, tf=62, kf=25, tb=-18, kb=40, af=90, ef=30, ab=-30, eb=30, ground=False))
 # Falling
 add("FALL1",   pose(lean=-5, tf=25, kf=50, tb=-10, kb=40, af=150, ef=-30, ab=-150, eb=30, ground=False, hip=(7, AIR)))
 add("FALL2",   pose(lean=5, tf=10, kf=30, tb=-25, kb=50, af=130, ef=30, ab=-130, eb=-30, ground=False, hip=(7, AIR)))
@@ -594,6 +622,8 @@ def main():
     img.save(os.path.join(ROOT, "build", "sprites_preview.png"))
     for w in WARN:
         print("warning:", w)
+    for w in CLIPPED:
+        print("clipped:", w)
     print("frames:", len(F))
 
 
