@@ -63,9 +63,9 @@ def move_cost(how):
     if base in ("jumpfall", "runfall"):
         return 8 + fall_ticks(k) + land_ticks(k)   # take-off + flight
     if base == "drop":                       # climb down, hang, let go
-        return 7 + 2 + fall_ticks(k, 25) + land_ticks(k)
+        return 11 + 2 + fall_ticks(k, 25) + land_ticks(k)
     if base == "climb":
-        return 8 + 8                         # SEQ_JUMPUP + SEQ_CLIMBUP
+        return 8 + 11                        # SEQ_JUMPUP + SEQ_CLIMBUP
     if base == "loose":
         return 15 + fall_ticks(k) + land_ticks(k)
     raise ValueError(how)

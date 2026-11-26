@@ -54,10 +54,10 @@ SEQ_BUMP:
 SEQ_RUNSTART:
         SACT    A_RUNSTART          ; gradual run-up (12 px in 5 ticks)
         SF      FR_RS1, 1, 0
-        SF      FR_RS1, 2, 0
         SF      FR_RS2, 2, 0
-        SF      FR_RS2, 3, 0
-        SF      FR_RS3, 3, 0
+        SF      FR_RS3, 2, 0
+        SF      FR_RS4, 3, 0
+        SF      FR_RS5, 3, 0
         SACT    A_RUN
 SEQ_RUN:
         SF      FR_RUN1, 4, 0
@@ -73,10 +73,10 @@ SEQ_RUNSTOP:
         SACT    A_BUSY
         SSND    S_STEP
         SF      FR_STOP1, 3, 0      ; skid (9 px in 5 ticks)
-        SF      FR_STOP1, 2, 0
         SF      FR_STOP2, 2, 0
-        SF      FR_STOP2, 1, 0
-        SF      FR_STOP2, 1, 0
+        SF      FR_STOP3, 2, 0
+        SF      FR_STOP4, 1, 0
+        SF      FR_STOP5, 1, 0
         SSND    S_STEP
         SF      FR_STAND, 0, 0
         SGOTO   SEQ_STAND
@@ -84,8 +84,8 @@ SEQ_RUNSTOP:
 SEQ_RUNTURN:
         SACT    A_BUSY
         SSND    S_STEP
-        SF      FR_STOP1, 3, 0
-        SF      FR_STOP2, 1, 0
+        SF      FR_STOP2, 3, 0
+        SF      FR_STOP3, 1, 0
         SFLIP
         SF      FR_TURN, 0, 0
         SGOTO   SEQ_RUNSTART
@@ -141,8 +141,8 @@ SEQ_RJUMP:                          ; running jump: 56 px forward
         SACT    A_BUSY
         SSND    S_JUMP
         SACT    A_AIR               ; take-off counts as airborne, so a press
-        SF      FR_RJ1, 7, 0        ; right at the edge still jumps
-        SF      FR_RJ2, 7, -4
+        SF      FR_RJ0, 7, 0        ; right at the edge still jumps
+        SF      FR_RJ1, 7, -4       ; crouch, push off
         SF      FR_RJ2, 7, -4
         SF      FR_RJ3, 7, -2
         SF      FR_JUMPAIR, 7, 0
@@ -175,31 +175,7 @@ SEQ_HANGL:
         SF      FR_HANG, 0, 0
         SGOTO   SEQ_HANGL
 
-SEQ_CLIMBUP:                        ; dy -25, dx +9
-        SACT    A_CLIMB
-        SF      FR_CLIMB1, 0, -6
-        SF      FR_CLIMB1, 0, -4
-        SF      FR_CLIMB2, 3, -6
-        SF      FR_CLIMB3, 3, -5
-        SF      FR_CLIMB3, 3, -4
-        SEVT    EV_CLIMBED
-        SACT    A_BUSY
-        SF      FR_CROUCH2, 0, 0
-        SF      FR_CROUCH1, 0, 0
-        SF      FR_STAND, 0, 0
-        SGOTO   SEQ_STAND
-
-SEQ_CLIMBDN:                        ; reverse: dy +25, dx -9 (backwards)
-        SACT    A_CLIMB
-        SF      FR_CROUCH1, 0, 0
-        SF      FR_CROUCH2, 0, 0
-        SF      FR_CLIMB3, -3, 4
-        SF      FR_CLIMB3, -3, 5
-        SF      FR_CLIMB2, -3, 6
-        SF      FR_CLIMB1, 0, 4
-        SF      FR_CLIMB1, 0, 6
-        SEVT    EV_HANGDN
-        SGOTO   SEQ_HANG
+        INCLUDE "seq_climb.asm"     ; SEQ_CLIMBUP, SEQ_CLIMBDN (tools/sprites.py)
 
 ; ---- falling and landing --------------------------------------------------
 SEQ_FALL:

@@ -124,7 +124,7 @@ HEAD_UP = [     # looking up / drinking
 
 def pose(hip=None, lean=0, tf=0, kf=0, tb=0, kb=0,
          af=0, ef=10, ab=0, eb=10, sword=None,
-         ground=True, anchor=7, headshape=HEAD, feet=True):
+         ground=True, anchor=7, headshape=HEAD, feet=True, lift=0):
     """Build one frame (facing right).
 
     tf/tb : thigh angles (front/back leg), 0 = down, + = forward
@@ -132,6 +132,8 @@ def pose(hip=None, lean=0, tf=0, kf=0, tb=0, kb=0,
     af/ab : upper arm angles; ef/eb elbow bend (forearm swings forward)
     sword : absolute sword angle (0=down, 90=forward, 180=up) or None
     hip   : hip position; with ground=True only x matters (feet snap to row 27)
+    lift  : with ground=True, raise the whole body this many rows (both feet
+            off the floor: the flight phase of a run)
     """
     c = Canvas()
     hx, hy = hip if hip else (7.0, 15.5)
@@ -145,7 +147,7 @@ def pose(hip=None, lean=0, tf=0, kf=0, tb=0, kb=0,
     knf, ftf = leg(tf, kf, hy)
     knb, ftb = leg(tb, kb, hy)
     if ground:
-        shift = FEET_ROW - max(ftf[1], ftb[1])
+        shift = FEET_ROW - max(ftf[1], ftb[1]) - lift
         hy += shift
         knf, ftf = leg(tf, kf, hy)
         knb, ftb = leg(tb, kb, hy)
@@ -227,31 +229,127 @@ def add(name, cv):
     F.append((name, cv[0], cv[1]))
 
 
+# ---- climbing onto a ledge ------------------------------------------------
+# Climb poses are laid out around the ledge corner L = (0, 0): x grows into
+# the upper floor, y grows downwards, the upper floor's feet line is y = 0.
+# Hands and feet are given as targets there and the limbs are solved with a
+# two-bone IK; each frame also gets the character position (CUR, the feet
+# point of the 16x32 box) it is drawn at, picked so nothing is clipped.
+# SEQ_CLIMBUP / SEQ_CLIMBDN step between these positions.
+HANG_CUR = (-4, 25)          # where EV_GRAB / TRY_CATCH put a hanging player
+TOP_CUR = (5, 0)             # standing on the upper floor after the climb
+CLIMB = []                   # (frame name, cur) in climbing order
+
+
+def _ik(root, target, l1, l2, pref):
+    """two-bone IK: returns (upper angle, lower absolute angle); of the two
+    solutions the joint goes the one nearer the direction pref (dx, dy)"""
+    dx, dy = target[0] - root[0], target[1] - root[1]
+    d = math.hypot(dx, dy)
+    d = max(abs(l1 - l2) + 0.05, min(l1 + l2 - 0.05, d))
+    th = math.degrees(math.atan2(dx, dy))
+    a = math.degrees(math.acos((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)))
+    best = None
+    for s in (1, -1):
+        up = th + s * a
+        jx, jy = vec(up, l1)
+        key = jx * pref[0] + jy * pref[1]
+        if best is None or key > best[0]:
+            jt = (root[0] + jx, root[1] + jy)
+            lo = math.degrees(math.atan2(target[0] - jt[0], target[1] - jt[1]))
+            best = (key, up, lo)
+    return best[1], best[2]
+
+
+def ledge_pose(name, hip, lean, hands, legs=None, feet_at=None, cur=None,
+               flat=False):
+    """hands: (front, back) targets; legs: (tf, kf, tb, kb) angles, or
+    feet_at: (front, back) foot targets (knees bend forward)"""
+    def build(c):
+        cx, cy = c
+        B = lambda p: (p[0] + 7 - cx, p[1] + 27 - cy)
+        bh = B(hip)
+        nx = bh[0] + math.sin(rad(lean)) * TORSO
+        ny = bh[1] - math.cos(rad(lean)) * TORSO
+        a = {}
+        for k, (sx, tgt) in enumerate(((nx + 1, hands[0]), (nx - 1, hands[1]))):
+            up, lo = _ik((sx, ny + 1.5), B(tgt), UARM, FARM, (-1, 1))   # elbows back and down
+            a[k] = (up, lo - up)
+        if feet_at:
+            lg = []
+            for k, tgt in enumerate(feet_at):
+                up, lo = _ik(bh, B(tgt), THIGH, SHIN, (1, -0.3))       # knees forward
+                lg += [up, up - lo]
+            tf, kf, tb, kb = lg
+        else:
+            tf, kf, tb, kb = legs
+        return pose(hip=bh, lean=lean, tf=tf, kf=kf, tb=tb, kb=kb,
+                    af=a[0][0], ef=a[0][1], ab=a[1][0], eb=a[1][1],
+                    ground=False, feet=flat)
+
+    def count(cv):
+        return sum(1 for row in cv[0].px for v in row if v)
+    if cur is None:
+        # the most pixels kept; ties go to the box nearest the hip.  The box
+        # only moves up and forward, at most 8 px up / 7 px on per tick (the
+        # 4-bit moves of SF), and must reach TOP_CUR from the last pose.
+        px_, py_ = CLIMB[-1][1] if CLIMB else HANG_CUR
+        best = None
+        for cy in range(py_ - 8, py_ + 1):
+            for cx in range(px_, px_ + 8):
+                if name == "CL8" and not (cy <= TOP_CUR[1] + 8 and cx >= TOP_CUR[0] - 7):
+                    continue
+                n = count(build((cx, cy)))
+                score = n * 100 - abs(cy - (hip[1] + 11.5)) - abs(cx - hip[0])
+                if best is None or score > best[0]:
+                    best = (score, (cx, cy))
+        cur = best[1]
+    add(name, build(cur))
+    CLIMB.append((name, cur))
+
+
 AIR = 15.5   # nominal hip row for airborne frames
 
 # Idle / turn / bump
 add("STAND",   pose(lean=2, tf=5, tb=-5, af=6, ef=6, ab=-8, eb=8))
 add("TURN",    pose(lean=0, tf=3, tb=-3, af=-20, ef=40, ab=20, eb=-30))
 add("BUMP",    pose(lean=-12, tf=12, tb=-8, kb=10, af=40, ef=30, ab=-30, eb=10))
-# Run start
-add("RS1",     pose(lean=8,  tf=15, kf=10, tb=-8, kb=10, af=10, ef=35, ab=-15, eb=25))
-add("RS2",     pose(lean=14, tf=28, kf=15, tb=-18, kb=30, af=8, ef=60, ab=-22, eb=45))
-add("RS3",     pose(lean=18, tf=35, kf=10, tb=-28, kb=40, af=2, ef=80, ab=-20, eb=65))
-# Run cycle
-for i in range(6):
+# Run cycle: two strides in 6 frames, each passing (stance knee bent) ->
+# push-off (both feet off the floor, body 2 px up) -> contact.
+RUNLIFT = (0, 2, 0, 0, 2, 0)
+
+
+def run_params(i):
     ph = i * 60.0
     s = math.sin(rad(ph)); s2 = math.sin(rad(ph + 180))
     # the knee never straightens: ~35 deg while the leg reaches forward and
     # pushes, up to ~85 deg while it swings through
     kf = 35 + 50 * max(0.0, math.cos(rad(ph)))
     kb = 35 + 50 * max(0.0, math.cos(rad(ph + 180)))
-    add("RUN%d" % (i + 1), pose(lean=16, tf=36 * s, kf=kf, tb=36 * s2, kb=kb,
-                                # arms pump close to the body: the elbow bends more
-                                # as the arm comes forward, so the hand stays near the chest
-                                af=-22 * s - 8, ef=90 - 30 * s, ab=-22 * s2 - 8, eb=90 - 30 * s2))
-# Stop
-add("STOP1",   pose(lean=-8, tf=40, kf=0, tb=-20, kb=50, af=30, ef=20, ab=-20, eb=20))
-add("STOP2",   pose(lean=-2, tf=20, kf=10, tb=-10, kb=30, af=10, ef=20, ab=-10, eb=20))
+    # arms pump close to the body: the elbow bends more as the arm comes
+    # forward, so the hand stays near the chest
+    return dict(lean=16, tf=36 * s, kf=kf, tb=36 * s2, kb=kb,
+                af=-22 * s - 8, ef=90 - 30 * s, ab=-22 * s2 - 8, eb=90 - 30 * s2)
+
+
+# Run start: from STAND the back leg steps through into RUN6's contact
+# pose (so RUN1 follows on), the body leaning in more at each frame.
+_st = dict(lean=2, tf=5, kf=0, tb=-5, kb=0, af=6, ef=6, ab=-8, eb=8)
+_r6 = run_params(5)
+for i in range(1, 6):
+    t = i / 5.0
+    q = {k: _st[k] + (_r6[k] - _st[k]) * t for k in _st}
+    q["kb"] += 45 * math.sin(math.pi * t)        # the stepping knee lifts
+    q["lean"] = 2 + 16 * math.sin(math.pi / 2 * t)
+    add("RS%d" % i, pose(**q))
+for i in range(6):
+    add("RUN%d" % (i + 1), pose(lift=RUNLIFT[i], **run_params(i)))
+# Stop: plant the front foot, skid leaning back with the arms out, rise.
+add("STOP1",   pose(lean=-4, tf=30, kf=5, tb=-25, kb=45, af=25, ef=30, ab=-25, eb=30))
+add("STOP2",   pose(lean=-10, tf=42, kf=0, tb=-18, kb=55, af=38, ef=20, ab=-15, eb=20))
+add("STOP3",   pose(lean=-8, tf=34, kf=12, tb=-12, kb=45, af=30, ef=20, ab=-10, eb=20))
+add("STOP4",   pose(lean=-3, tf=20, kf=15, tb=-8, kb=30, af=15, ef=20, ab=-10, eb=15))
+add("STOP5",   pose(lean=0, tf=10, kf=8, tb=-6, kb=12, af=8, ef=10, ab=-8, eb=10))
 # Careful step
 add("STEP1",   pose(lean=4, tf=18, kf=20, tb=-4, kb=5, af=8, ef=10, ab=-8, eb=10))
 add("STEP2",   pose(lean=4, tf=22, kf=5, tb=-18, kb=15, af=10, ef=10, ab=-10, eb=10))
@@ -263,15 +361,28 @@ add("CROUCH2", pose(lean=28, tf=85, kf=155, tb=60, kb=135, af=50, ef=10, ab=30, 
 add("REACH",   pose(lean=0, tf=4, tb=-4, af=175, ef=0, ab=168, eb=0))
 add("JUMPAIR", pose(lean=0, tf=20, kf=40, tb=-5, kb=40, af=175, ef=0, ab=168, eb=0, ground=False, hip=(7, AIR - 2)))
 add("HANG",    pose(lean=0, tf=5, kf=10, tb=-5, kb=15, af=178, ef=0, ab=174, eb=0, ground=False, hip=(7, 17.5), feet=False))
-add("CLIMB1",  pose(lean=0, tf=20, kf=40, tb=0, kb=40, af=160, ef=60, ab=155, eb=60, ground=False, hip=(7, AIR)))
-add("CLIMB2",  pose(lean=40, tf=60, kf=110, tb=10, kb=60, af=120, ef=60, ab=110, eb=60, ground=False, hip=(6, AIR + 2)))
-add("CLIMB3",  pose(lean=30, tf=75, kf=140, tb=-10, kb=100, af=60, ef=20, ab=40, eb=20))
+# Climb onto a ledge, in ledge coordinates (see ledge_pose).  Pull up with
+# the hands on the lip, elbows onto the top, press up, knee onto the floor,
+# kneel, then CROUCH2 / CROUCH1 / STAND on the upper floor.
+GRIP = ((-2.7, 1.5), (-4.1, 1.5))           # hands as in HANG
+add_cl = ledge_pose
+add_cl("CL1", (-4, 12.5), 0, GRIP, legs=(6, 10, -3, 15))
+add_cl("CL2", (-4, 9.5), 3, GRIP, legs=(8, 15, 0, 20))
+add_cl("CL3", (-3.8, 6.5), 8, GRIP, legs=(10, 20, 2, 25))
+add_cl("CL4", (-3.4, 4), 15, ((1, -0.5), (-0.2, -0.5)), legs=(6, 12, -4, 16))
+add_cl("CL5", (-2.6, 1), 30, ((2, -0.5), (1, -0.5)), legs=(2, 12, -10, 16))
+add_cl("CL6", (-1.8, -1.5), 42, ((3, -0.5), (2, -0.5)), legs=(70, 95, -10, 20))
+add_cl("CL7", (0, -3.5), 45, ((4.5, -0.5), (3.5, -0.5)),
+       feet_at=((-1, -0.5), (-3, 3)))
+add_cl("CL8", (2.5, -5.5), 38, ((6, -0.5), (5, -0.5)),
+       feet_at=((7, 0), (-2.5, -0.5)), flat=True)
 # Standing jump
 add("SJ1",     pose(lean=20, tf=50, kf=80, tb=30, kb=70, af=-50, ef=10, ab=-60, eb=10))
 add("SJ2",     pose(lean=30, tf=10, kf=0, tb=-30, kb=10, af=120, ef=10, ab=110, eb=10))
 add("SJ3",     pose(lean=20, tf=60, kf=50, tb=-20, kb=60, af=100, ef=30, ab=80, eb=30, ground=False, hip=(6, AIR)))
 add("SJ4",     pose(lean=10, tf=40, kf=30, tb=20, kb=60, af=60, ef=30, ab=40, eb=30, ground=False, hip=(7, AIR + 1)))
-# Running jump
+# Running jump: crouch on the last stride, push off, fly, land
+add("RJ0",     pose(lean=22, tf=40, kf=75, tb=-30, kb=55, af=-35, ef=40, ab=-50, eb=30))
 add("RJ1",     pose(lean=25, tf=60, kf=60, tb=-40, kb=20, af=70, ef=20, ab=-50, eb=20))
 add("RJ2",     pose(lean=22, tf=75, kf=20, tb=-60, kb=30, af=90, ef=20, ab=-40, eb=30, ground=False, hip=(7, AIR - 1)))
 add("RJ3",     pose(lean=15, tf=55, kf=30, tb=-35, kb=50, af=70, ef=30, ab=-20, eb=30, ground=False, hip=(7, AIR)))
@@ -369,6 +480,43 @@ def pack(grid, w):
     return words
 
 
+def write_climb_seq():
+    """src/seq_climb.asm: SEQ_CLIMBUP / SEQ_CLIMBDN stepping the box between
+    the positions ledge_pose chose for each frame"""
+    pts = [("HANG", HANG_CUR)] + CLIMB
+    o = [";; Generated by tools/sprites.py -- DO NOT EDIT",
+         ";; Climbing onto / down from a ledge (poses: ledge_pose in sprites.py)",
+         "SEQ_CLIMBUP:                        ; dy %d, dx %+d"
+         % (TOP_CUR[1] - HANG_CUR[1], TOP_CUR[0] - HANG_CUR[0]),
+         "        SACT    A_CLIMB"]
+    for (n0, c0), (n1, c1) in zip(pts, pts[1:]):
+        o.append("        SF      FR_%s, %d, %d" % (n1, c1[0] - c0[0], c1[1] - c0[1]))
+    last = pts[-1][1]
+    o += ["        SEVT    EV_CLIMBED",
+          "        SACT    A_BUSY",
+          "        SF      FR_CROUCH2, %d, %d" % (TOP_CUR[0] - last[0], TOP_CUR[1] - last[1]),
+          "        SF      FR_CROUCH1, 0, 0",
+          "        SF      FR_STAND, 0, 0",
+          "        SGOTO   SEQ_STAND",
+          "",
+          "SEQ_CLIMBDN:                        ; the same, backwards",
+          "        SACT    A_CLIMB",
+          "        SF      FR_CROUCH1, 0, 0",
+          "        SF      FR_CROUCH2, 0, 0"]
+    prev = TOP_CUR
+    for n, c in pts[::-1]:
+        o.append("        SF      FR_%s, %d, %d" % (n, c[0] - prev[0], c[1] - prev[1]))
+        prev = c
+    o += ["        SEVT    EV_HANGDN",
+          "        SGOTO   SEQ_HANG"]
+    for line in o:
+        if line.startswith("        SF"):
+            dx, dy = (int(v) for v in line.split(",")[1:])
+            assert -8 <= dx <= 7 and -8 <= dy <= 7, line
+    with open(os.path.join(ROOT, "src", "seq_climb.asm"), "w") as f:
+        f.write("\n".join(o) + "\n")
+
+
 def main():
     out = [";; Generated by tools/sprites.py -- DO NOT EDIT",
            ";; Character frames: 16x32 box, 16x16 layers (two 8x16 MOBs each)",
@@ -416,6 +564,7 @@ def main():
             out.append("        DECLE   " + ", ".join("$%04X" % v for v in words[i:i + 8]))
     with open(os.path.join(ROOT, "src", "gfx_spr.asm"), "w") as f:
         f.write("\n".join(out) + "\n")
+    write_climb_seq()
 
     # preview: 4-colour version (left) and 2-layer version (right) per frame
     S = 6
