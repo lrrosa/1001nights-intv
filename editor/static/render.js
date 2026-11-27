@@ -157,12 +157,12 @@ const Render = (() => {
     }
   }
 
-  // a single tile as a palette icon: the tile on a floor, 32x32 px
+  // a single tile as a palette icon, 32x32 px (characters stand on a floor)
   function icon(tok, themeIdx, opts) {
     const rowE = () => Array(10).fill("..");
     const t = [rowE(), rowE(), rowE()];
     t[1][1] = tok;
-    if ("@a<>{}tbw".indexOf(tok[1]) >= 0 && tok[0] === ".") t[1][1] = "_" + tok[1];
+    if ("@a<>{}".indexOf(tok[1]) >= 0 && tok[0] === ".") t[1][1] = "_" + tok[1];
     const img = room(t, themeIdx, opts);
     const out = new ImageData(32, 32);
     for (let y = 0; y < 32; y++) {

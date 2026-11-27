@@ -703,7 +703,7 @@ function buildPalette() {
     sec.appendChild(h);
     const box = document.createElement("div");
     box.className = "pbtns";
-    const list = kind === "type" ? S.info.tiles.filter(t => t[1] === g) : S.info.mods.filter(t => t[1] === g);
+    const list = kind === "type" ? S.info.tiles.filter(t => t[1] === g) : S.info.mods.filter(t => t[1] === g && t[0] !== ".");   // taking a decoration off: Delete or the right-click menu
     for (const t of list) {
       const b = document.createElement("button");
       b.className = "pbtn";
@@ -733,8 +733,11 @@ function drawIcons() {
     const code = b.dataset.code;
     let tok;
     if (b.dataset.kind === "type") tok = code + (IDTYPES.indexOf(code) >= 0 ? "0" : ".");
-    else tok = "_" + code;
-    b.querySelector("canvas").getContext("2d").putImageData(Render.icon(tok, ti, opts), 0, 0);
+    else tok = (ACTORS.indexOf(code) >= 0 ? "_" : ".") + code;   // decorations on bare wall
+    const x = b.querySelector("canvas").getContext("2d");
+    // wall patch and window share the per-theme cards: show each in a theme that has it
+    const it = code === "w" && b.dataset.kind === "mod" ? 2 : code === "b" && b.dataset.kind === "mod" && ti === 2 ? 0 : ti;
+    x.putImageData(Render.icon(tok, it, opts), 0, 0);
   }
   updateMapCursor();
 }
