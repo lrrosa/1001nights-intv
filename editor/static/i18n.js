@@ -65,6 +65,29 @@ const I18N = {
     "camp.name": "Nome da campanha", "camp.officialNote": "A campanha original não pode ser alterada: crie uma nova (ela começa com as mesmas fases).",
     "camp.add": "Adicionar", "camp.addCur": "Adicionar a fase aberta", "camp.save": "Salvar campanha", "camp.delete": "Excluir",
     "camp.check": "Verificar todas", "camp.build": "Gerar ROM", "camp.play": "▶ Jogar",
+    "btn.play": "Jogar aqui",
+    "btn.playTip": "Monta o cartucho e joga nesta página, sem abrir o jzIntv (F5 repete o último teste)",
+    "camp.playHere": "▣ Jogar aqui",
+    "play.title": "Jogar aqui", "play.restart": "Recomeçar", "play.pause": "Pausar", "play.resume": "Continuar",
+    "play.full": "Tela cheia",
+    "play.starting": "Iniciando o emulador…",
+    "play.running": "Jogando: %1 · ROMs do sistema: %2 · clique no jogo se as teclas não responderem",
+    "play.error": "O emulador parou: %1",
+    "play.noRom": "Não achei a ROM montada.",
+    "play.sound": "Clique aqui ou aperte uma tecla para ligar o som.",
+    "play.keys": "Setas ou WASD: mover · Z, Espaço ou Shift: pular (botão de cima) · X, C ou Ctrl: ação (botões de baixo) · P: pausa do jogo · Esc: fechar",
+    "play.bios": "ROMs do sistema (EXEC e GROM)",
+    "play.biosMini": "Mini EXEC/GROM livres do jzIntv (padrão; as letras do texto ficam um pouco diferentes)",
+    "play.biosOwn": "Os meus arquivos exec.bin e grom.bin da Mattel",
+    "play.biosPick": "Escolher exec.bin e grom.bin…",
+    "play.biosForget": "Esquecer os arquivos",
+    "play.biosSaved": "Guardados só neste navegador.", "play.biosNone": "Nenhum arquivo escolhido.",
+    "play.biosBad": "Escolha os dois arquivos: exec.bin (8192 bytes) e grom.bin (2048 bytes).",
+    "play.biosOk": "Arquivos guardados neste navegador.",
+    "play.biosNote": "Os arquivos da Mattel não vêm com o editor. Se você escolher os seus, eles ficam guardados só neste navegador (IndexedDB) e não são enviados a lugar nenhum.",
+    "play.biosMiniShort": "mini (livres)", "play.biosOwnShort": "os seus",
+    "play.credit": "Emulador: jzIntv, de Joe Zbiciak (licença GPL v2), compilado para WebAssembly.",
+    "play.source": "Código-fonte",
     "camp.open": "Abrir no editor", "camp.up": "Subir", "camp.down": "Descer", "camp.remove": "Tirar da campanha",
     "camp.someBad": "%1 fase(s) com problemas.", "camp.allOk": "Todas as fases são válidas.",
     "camp.saveFirst": "Salve a campanha primeiro.", "camp.romOk": "Cartucho pronto:",
@@ -88,6 +111,7 @@ const I18N = {
 <h3>Testar e jogar</h3>
 <ul>
 <li><b>Testar fase</b> monta um cartucho só com esta fase (sem tela de título) e abre no emulador jzIntv.</li>
+<li><b>Jogar aqui</b> faz o mesmo, mas joga dentro desta página (jzIntv em WebAssembly), sem instalar nada. <b>F5</b> e <b>Testar daqui</b> usam o último modo escolhido.</li>
 <li>Botão direito → <b>Testar daqui</b> começa com o príncipe naquele ponto. <b>Ver no emulador</b> mostra a sala como ela fica no jogo.</li>
 <li>Na aba <b>Campanha</b> monte a lista de fases do jogo completo, gere a ROM e jogue.</li>
 </ul>
@@ -156,6 +180,29 @@ const I18N = {
     "camp.name": "Campaign name", "camp.officialNote": "The original campaign cannot be changed: make a new one (it starts with the same levels).",
     "camp.add": "Add", "camp.addCur": "Add the open level", "camp.save": "Save campaign", "camp.delete": "Delete",
     "camp.check": "Check all", "camp.build": "Build ROM", "camp.play": "▶ Play",
+    "btn.play": "Play here",
+    "btn.playTip": "Build the cartridge and play it in this page, without opening jzIntv (F5 repeats the last test)",
+    "camp.playHere": "▣ Play here",
+    "play.title": "Play here", "play.restart": "Restart", "play.pause": "Pause", "play.resume": "Resume",
+    "play.full": "Full screen",
+    "play.starting": "Starting the emulator…",
+    "play.running": "Playing: %1 · system ROMs: %2 · click the game if keys do nothing",
+    "play.error": "The emulator stopped: %1",
+    "play.noRom": "Could not find the built ROM.",
+    "play.sound": "Click here or press a key to turn the sound on.",
+    "play.keys": "Arrows or WASD: move · Z, Space or Shift: jump (top button) · X, C or Ctrl: action (lower buttons) · P: game pause · Esc: close",
+    "play.bios": "System ROMs (EXEC and GROM)",
+    "play.biosMini": "jzIntv's free mini EXEC/GROM (default; text letters look a little different)",
+    "play.biosOwn": "My own Mattel exec.bin and grom.bin",
+    "play.biosPick": "Choose exec.bin and grom.bin…",
+    "play.biosForget": "Forget the files",
+    "play.biosSaved": "Kept in this browser only.", "play.biosNone": "No files chosen.",
+    "play.biosBad": "Choose both files: exec.bin (8192 bytes) and grom.bin (2048 bytes).",
+    "play.biosOk": "Files kept in this browser.",
+    "play.biosNote": "Mattel's files do not come with the editor. If you choose yours, they stay in this browser only (IndexedDB) and are never sent anywhere.",
+    "play.biosMiniShort": "mini (free)", "play.biosOwnShort": "yours",
+    "play.credit": "Emulator: jzIntv by Joe Zbiciak (GPL v2 license), compiled to WebAssembly.",
+    "play.source": "Source code",
     "camp.open": "Open in the editor", "camp.up": "Move up", "camp.down": "Move down", "camp.remove": "Remove from campaign",
     "camp.someBad": "%1 level(s) with problems.", "camp.allOk": "All levels are valid.",
     "camp.saveFirst": "Save the campaign first.", "camp.romOk": "Cartridge ready:",
@@ -179,6 +226,7 @@ const I18N = {
 <h3>Testing and playing</h3>
 <ul>
 <li><b>Test level</b> builds a cartridge with only this level (no title screen) and opens it in the jzIntv emulator.</li>
+<li><b>Play here</b> does the same but plays inside this page (jzIntv as WebAssembly), nothing to install. <b>F5</b> and <b>Test from here</b> use whichever of the two you chose last.</li>
 <li>Right-click → <b>Test from here</b> starts with the prince on that spot. <b>See it in the emulator</b> shows the room as the game draws it.</li>
 <li>In the <b>Campaign</b> tab, list the levels of the full game, build the ROM and play.</li>
 </ul>

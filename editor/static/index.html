@@ -25,6 +25,7 @@
   </div>
   <div class="group">
     <button id="btnTest" class="primary" data-i18n-title="btn.testTip"><span aria-hidden="true">▶ </span><span data-i18n="btn.test">Test level</span></button>
+    <button id="btnPlay" class="webplayer" hidden data-i18n-title="btn.playTip"><span aria-hidden="true">▣ </span><span data-i18n="btn.play">Play here</span></button>
   </div>
   <div class="spacer"></div>
   <div class="group">
@@ -123,6 +124,7 @@
       <div class="row">
         <button id="cBuild" data-i18n="camp.build">Build ROM</button>
         <button id="cPlay" class="primary" data-i18n="camp.play">Play</button>
+        <button id="cPlayHere" class="webplayer" hidden data-i18n="camp.playHere">Play here</button>
       </div>
       <div id="cResult" class="result" hidden></div>
     </div>
@@ -168,8 +170,36 @@
   <div class="row end"><button data-close data-i18n="close">Close</button></div>
 </dialog>
 
+<dialog id="dlgPlay" class="play" aria-labelledby="playTitle">
+  <div class="playhead">
+    <h2 id="playTitle" data-i18n="play.title">Play here</h2>
+    <span class="spacer"></span>
+    <button id="playRestart" data-i18n="play.restart">Restart</button>
+    <button id="playPause" data-i18n="play.pause">Pause</button>
+    <button id="playFull" class="icon" data-i18n-title="play.full">⛶</button>
+    <button id="playClose" class="icon" data-i18n-title="close">✕</button>
+  </div>
+  <iframe id="playFrame" title="jzIntv" allow="autoplay; fullscreen" src="about:blank"></iframe>
+  <p id="playStatus" class="small" role="status" aria-live="polite"></p>
+  <p class="keys" data-i18n="play.keys">Arrows: move</p>
+  <details class="bios">
+    <summary data-i18n="play.bios">System ROMs (EXEC and GROM)</summary>
+    <label><input type="radio" name="bios" id="biosMini" value="mini" checked> <span data-i18n="play.biosMini"></span></label>
+    <label><input type="radio" name="bios" id="biosOwn" value="own" disabled> <span data-i18n="play.biosOwn"></span></label>
+    <div class="row">
+      <button id="biosPick" data-i18n="play.biosPick">Choose exec.bin and grom.bin…</button>
+      <input type="file" id="biosFile" multiple hidden>
+      <button id="biosForget" hidden data-i18n="play.biosForget">Forget them</button>
+      <span id="biosState" class="small"></span>
+    </div>
+    <p class="small" data-i18n="play.biosNote"></p>
+  </details>
+  <p class="small"><span data-i18n="play.credit"></span> <a href="play/SOURCE.txt" target="_blank" rel="noopener" data-i18n="play.source">Source code</a></p>
+</dialog>
+
 <script src="i18n.js"></script>
 <script src="render.js"></script>
+<script src="playhere.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

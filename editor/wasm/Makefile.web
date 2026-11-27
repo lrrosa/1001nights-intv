@@ -1,0 +1,79 @@
+##############################################################################
+## Emscripten (WebAssembly) build of jzIntv and as1600 for the 1001 Nights
+## level editor's in-page player.  Based on jzIntv's Makefile.emscripten_sdl2.
+##
+## Copied into jzIntv's src/ by build.sh and run from there:
+##     emmake make -f Makefile.web -j8
+## Outputs (in ../bin):
+##     jzintv_web.js + jzintv_web.wasm   emulator, ES5 factory createJzintv()
+##     as1600.js     + as1600.wasm       assembler, factory createAs1600()
+##############################################################################
+
+B=../bin
+L=../lib
+R=../rom
+
+X = .js
+O = o
+RM = rm -f
+
+WARN    = -Wall -W -Wextra -Wno-unused-parameter -Wno-sign-compare
+WARNXX  = $(WARN)
+
+CC  = emcc -fwrapv
+CXX = em++ --std=c++14 -fwrapv
+
+OPT_FLAGS ?= -O3
+
+SDL2_CFLAGS := -sUSE_SDL=2 -DUSE_SDL2
+
+CFLAGS   = $(OPT_FLAGS) $(WARN)   -I. -I.. $(SDL2_CFLAGS) $(EXTRA)
+CXXFLAGS = $(OPT_FLAGS) $(WARNXX) -I. -I.. $(SDL2_CFLAGS) $(EXTRA)
+
+# Link flags shared by both programs
+WEB_LFLAGS  = $(OPT_FLAGS) -sMODULARIZE=1 -sALLOW_MEMORY_GROWTH=1
+WEB_LFLAGS += -sFORCE_FILESYSTEM=1
+WEB_LFLAGS += -sEXPORTED_RUNTIME_METHODS=FS,callMain
+
+# Emulator: the page writes ROM/BIOS/keymap into MEMFS from preRun, then
+# main() runs with Module.arguments.
+EMU_LFLAGS  = $(WEB_LFLAGS) -sUSE_SDL=2 -sENVIRONMENT=web
+EMU_LFLAGS += -sEXPORT_NAME=createJzintv -sINITIAL_MEMORY=33554432
+EMU_LFLAGS += -sEXPORTED_FUNCTIONS=_main,_web_reset,_web_pause,_web_running,_web_cycles,_web_bench
+
+# Assembler: the caller writes the sources, then callMain([...]) once per
+# fresh instance.  Also runs under Node (used to test it).
+ASM_LFLAGS  = $(WEB_LFLAGS) -sENVIRONMENT=web,node -sINVOKE_RUN=0
+ASM_LFLAGS += -sEXPORT_NAME=createAs1600 -sEXIT_RUNTIME=1
+
+SLFLAGS = $(ASM_LFLAGS)
+
+OBJS      = jzintv_web.$(O)
+PROG_SDL2 = $(B)/jzintv_web$(X)
+
+all: build
+
+build: $(PROG_SDL2) $(B)/as1600$(X)
+
+$(PROG_SDL2): $(OBJS) $(OBJS_SDL2)
+	$(CXX) -o $(PROG_SDL2) $(OBJS) $(OBJS_SDL2) $(EMU_LFLAGS)
+
+clean:
+	$(RM) $(OBJS) $(OBJS_SDL2) $(ASMOBJ) $(ASM_EXT_OBJS)
+	$(RM) $(B)/jzintv_web.js $(B)/jzintv_web.wasm $(B)/as1600.js $(B)/as1600.wasm
+
+%.$(O): %.c
+	$(CC) -o $@ $(CFLAGS) -c $<
+
+pads/pads_intv2pc.$(O):
+	$(CC) -o pads/pads_intv2pc.$(O) $(CFLAGS) -c pads/pads_intv2pc.c
+
+OBJS_SDL2 += pads/pads_cgc_linux.$(O)
+OBJS += pads/pads_intv2pc.$(O)
+
+include emscripten/subMakefile
+include Makefile.common
+
+jzintv_web.$(O): config.h periph/periph.h cp1600/cp1600.h mem/mem.h
+jzintv_web.$(O): pads/pads.h debug/debug_.h stic/stic.h gfx/gfx.h snd/snd.h
+jzintv_web.$(O): plat/plat.h event/event.h cfg/cfg.h emscripten/web_files.h

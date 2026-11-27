@@ -1,0 +1,28 @@
+In-page player of the 1001 Nights level editor
+==============================================
+
+jzintv_web.js / jzintv_web.wasm  -- the jzIntv Intellivision emulator
+as1600.js     / as1600.wasm      -- the as1600 assembler (SDK-1600)
+
+Both are compiled to WebAssembly from jzIntv by Joe Zbiciak.
+jzIntv is free software under the GNU General Public License, version 2
+or (at your option) any later version.  You may copy, change and share
+these files under that license.  There is NO WARRANTY.
+
+Corresponding source code
+-------------------------
+* jzIntv:   https://github.com/moqucu/jzintv
+            (the exact commit is in BUILD-INFO.txt next to this file)
+* Changes:  editor/wasm/jzintv_web.c and editor/wasm/Makefile.web in the
+            1001 Nights repository (the web front end and the Emscripten
+            build); editor/wasm/build.sh rebuilds these files.
+* License:  https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+            (also COPYING / LICENSE in the jzIntv source)
+
+If you received these .wasm files without that source, ask whoever gave
+them to you for it: the GPL requires it to be offered with them.
+
+The mini EXEC, mini GROM and fake ECS images built into jzintv_web.wasm
+come from jzIntv's own source (src/emscripten/web_files.c).  Mattel's
+EXEC and GROM are NOT included; players may choose their own copies,
+which stay in their browser.

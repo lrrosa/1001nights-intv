@@ -195,3 +195,17 @@ img.snap { display: block; width: 640px; max-width: 100%; image-rendering: pixel
   #palette { max-height: 30vh; }
   .pbtns { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* ---- in-page player (playhere.js) */
+dialog.play { max-width: min(980px, 96vw); width: min(980px, 96vw); padding: 12px 16px 10px; }
+.playhead { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.playhead h2 { margin: 0; }
+.playhead .spacer { flex: 1; }
+#playFrame { display: block; width: 100%; aspect-ratio: 4 / 3; max-height: 68vh; border: 0; border-radius: 6px; background: #000; }
+#playFrame:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+#playStatus { min-height: 1.3em; margin: 6px 0 2px; }
+dialog.play .keys { font-size: 13px; margin: 4px 0 8px; }
+dialog.play details.bios { border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; margin: 6px 0; }
+dialog.play details.bios summary { cursor: pointer; font-size: 13px; }
+dialog.play details.bios label { display: block; font-size: 13px; margin: 6px 0; }
+dialog.play a { color: var(--accent); }

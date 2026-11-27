@@ -3,4 +3,5 @@
 *.bin binary
 *.rom binary
 *.png binary
+*.wasm binary
 *.bat text eol=crlf

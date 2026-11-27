@@ -19,6 +19,24 @@ import core  # noqa: E402
 
 STATIC = os.path.join(HERE, "static")
 PORT = None
+mimetypes.add_type("application/wasm", ".wasm")   # the in-page player (static/play/)
+
+
+def web_player_built():
+    return os.path.isfile(os.path.join(STATIC, "play", "jzintv_web.wasm"))
+
+
+def rom_file(q):
+    """GET /api/rom?build=test&ext=rom -- a built ROM for the in-page player"""
+    name = q.get("build", ["test"])[0]
+    ext = q.get("ext", ["rom"])[0]
+    if not name.replace("-", "").replace("_", "").isalnum() or ext not in ("rom", "bin", "cfg"):
+        raise core.EditorError("bad ROM request")
+    path = os.path.join(core.BUILD, name, "nights." + ext)
+    if not os.path.isfile(path):
+        raise core.EditorError("not built yet: %s/nights.%s" % (name, ext))
+    with open(path, "rb") as f:
+        return f.read()
 
 
 def open_folder(path):
@@ -34,7 +52,8 @@ def api_get(path, q):
     if path == "/api/info":
         return dict(tiles=core.TILES, mods=core.MODS, themes=core.THEMES,
                     limits=dict(rooms=core.MAX_ROOMS, objects=core.MAX_OBJS, gates=core.MAX_GATES),
-                    tools=core.tools_status(), reference=core.reference_text())
+                    tools=core.tools_status(), reference=core.reference_text(),
+                    webplayer=web_player_built())
     if path == "/api/gfx":
         return core.gfx()
     if path == "/api/levels":
@@ -74,6 +93,7 @@ def api_post(path, body):
     if path == "/api/test":
         r = core.build([dict(id=body.get("id"), model=body["model"])], name="test", test=True,
                        start=_start(body))
+        r["build"] = "test"
         if r["ok"] and body.get("run", True):
             r["run"] = core.run_rom(r["rom"])
         return r
@@ -92,6 +112,7 @@ def api_post(path, body):
         return dict(campaigns=core.list_campaigns())
     if path == "/api/campaign/build":
         r = core.build_campaign(body["id"])
+        r["build"] = os.path.basename(r["dir"])
         if r["ok"] and body.get("run"):
             r["run"] = core.run_rom(r["rom"])
         return r
@@ -139,6 +160,11 @@ class Handler(BaseHTTPRequestHandler):
         if not self._allowed():
             return self._send(403, dict(error="forbidden"))
         u = urlparse(self.path)
+        if u.path == "/api/rom":
+            try:
+                return self._send(200, rom_file(parse_qs(u.query)), "application/octet-stream")
+            except core.EditorError as e:
+                return self._send(404, dict(error=str(e)))
         if u.path.startswith("/api/"):
             return self._api(lambda: api_get(u.path, parse_qs(u.query)))
         rel = "index.html" if u.path in ("/", "") else u.path.lstrip("/")

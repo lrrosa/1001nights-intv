@@ -906,8 +906,10 @@ function showBuildErrors(r) {
   $("#dlgMsgBody").appendChild(pre);
   $("#dlgMsg").showModal();
 }
-async function testLevel(start) {
+async function testLevel(start, where) {
+  if (where) { S.testWhere = where; store.set("testWhere", where); }
   if (S.val && !S.val.valid && !S.val.error && !confirm(tr("confirm.invalidTest"))) return;
+  if (S.testWhere === "page" && S.info.webplayer) return Play.level(start);
   const body = { id: S.id, model: M(), run: true };
   if (start) body.start = start;
   const r = await busy(tr("busy.building"), () => api("/api/test", body));
@@ -1107,7 +1109,12 @@ async function main() {
   $("#btnDel").addEventListener("click", deleteLevel);
   $("#btnUndo").addEventListener("click", undo);
   $("#btnRedo").addEventListener("click", redo);
-  $("#btnTest").addEventListener("click", () => testLevel(null));
+  $("#btnTest").addEventListener("click", () => testLevel(null, "window"));
+  // in-page player (jzIntv as WebAssembly, static/play/) when it is built
+  S.testWhere = store.get("testWhere", S.info.tools.jzintv.found || !S.info.webplayer ? "window" : "page");
+  Play.init(!!S.info.webplayer);
+  $("#btnPlay").addEventListener("click", () => testLevel(null, "page"));
+  $("#cPlayHere").addEventListener("click", () => Play.campaign());
   $("#btnHelp").addEventListener("click", showHelp);
   $("#btnLang").addEventListener("click", () => { S.lang = S.lang === "pt" ? "en" : "pt"; store.set("lang", S.lang); applyLang(); });
   $("#levelSel").addEventListener("change", e => {
