@@ -39,7 +39,7 @@ const Render = (() => {
       for (let c = 0; c < 10; c++) {
         const t = T(r, c), m = tiles[r][c][1];
         const R = r * 4, C = c * 2;
-        if ((m === "b" || m === "w") && t !== "#") {
+        if ((m === "b" || m === "w") && t !== "#" && t !== "|") {
           put(R + 1, C, sl.DECO_A, th.back); put(R + 1, C + 1, sl.DECO_B, th.back);
           put(R + 2, C, sl.DECO_C, th.back); put(R + 2, C + 1, sl.DECO_D, th.back);
           for (const [a, b] of [[R + 1, C], [R + 1, C + 1], [R + 2, C], [R + 2, C + 1]]) grid[a][b].push("deco");
@@ -78,7 +78,7 @@ const Render = (() => {
           put(R + 1, C, "DOOR_POST", th.wall); put(R + 1, C + 1, "STAIRS_B", th.wall);
           put(R + 2, C, "STAIRS_A", th.wall);
         }
-        if (m === "t" && t !== "#") {
+        if (m === "t" && t !== "#" && t !== "|") {
           put(R + 1, C, "FLAME", 10); put(R + 2, C, "TBASE", th.pback);
         }
       }

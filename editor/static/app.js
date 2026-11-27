@@ -11,6 +11,7 @@ const store = {
 const IDTYPES = "GgPDEC";
 const POTIONS = "hLxf";
 const ACTORS = "@a<>{}";
+const NODECO = "#|";        // the game draws no decoration on walls and pillars
 const THEMES = ["dungeon", "palace", "tower"];
 const ID_COLORS = ["#ff5d5d", "#ffb347", "#ffe15d", "#9be15d", "#4fd1c5", "#5db7ff", "#8f7dff", "#e07dff",
                    "#ff8fab", "#d4a373", "#b8f2e6", "#a0c4ff", "#ffd6a5", "#caffbf", "#bdb2ff", "#fdffb6"];
@@ -153,6 +154,7 @@ function applyTool(R, C) {
     } else if (POTIONS.indexOf(t) < 0 && IDTYPES.indexOf(cur[0]) < 0 && POTIONS.indexOf(cur[0]) < 0) {
       m = modOf(cur);                     // keep decorations and characters
       if (ACTORS.indexOf(m) >= 0 && (t === "." || t === "#")) m = ".";
+      if ("tbw".indexOf(m) >= 0 && NODECO.indexOf(t) >= 0) m = ".";   // covered: it would only hide there
     }
     setTile(R, C, m === "." ? plain(t) : t + m);
   } else if (tool.kind === "mod") {
@@ -164,6 +166,7 @@ function applyTool(R, C) {
     }
     if (IDTYPES.indexOf(t) >= 0 || POTIONS.indexOf(t) >= 0) { flash(tr("msg.noModHere")); return; }
     if (ACTORS.indexOf(m) >= 0 && (t === "." || t === "#")) { flash(tr("msg.actorFloor")); return; }
+    if ("tbw".indexOf(m) >= 0 && NODECO.indexOf(t) >= 0) { flash(tr("msg.decoCovered")); return; }
     if (m === "b" && themeIdx() === 2) { flash(tr("msg.patchTheme")); return; }
     if (m === "w" && themeIdx() !== 2) { flash(tr("msg.windowTheme")); return; }
     if (m === "@" || m === "a") {          // one prince
