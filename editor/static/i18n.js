@@ -14,6 +14,7 @@ const I18N = {
     "tool.pointer": "Ponteiro", "tool.pointerTip": "Nenhuma peça escolhida (Esc)",
     "tool.pointerNote": "Nenhuma peça escolhida: clicar no mapa não muda nada. Escolha uma peça para desenhar; Esc volta para o ponteiro.",
     "msg.pickPiece": "Escolha uma peça à esquerda para desenhar.",
+    "msg.pickAgain": "Ctrl+clique de novo na mesma casa para copiar: %1",
     "show.grid": "Grade", "show.ids": "Ids", "show.links": "Ligações", "show.reach": "Alcance", "show.route": "Rota",
     "show.reachTip": "Marca os lugares onde o príncipe consegue ficar de pé",
     "show.routeTip": "Mostra o caminho mais curto até a saída",
@@ -38,9 +39,10 @@ const I18N = {
     "val.help": "O verificador explora a fase com os movimentos do jogo. Clique num item para ver onde está no mapa.",
     "yes": "sim", "no": "não",
     "menu.testRight": "▶ Testar daqui (olhando →)", "menu.testLeft": "▶ Testar daqui (olhando ←)",
-    "menu.snapshot": "📷 Ver no emulador", "menu.pick": "Copiar esta peça (Alt+clique)",
+    "menu.snapshot": "📷 Ver no emulador", "menu.pick": "Copiar esta peça (Ctrl+clique)",
+    "menu.erase": "Apagar %1", "menu.eraseNone": "Apagar peça (a casa já está vazia)",
     "menu.copyRoom": "Copiar sala", "menu.pasteOver": "Colar sala aqui (substitui)", "menu.deleteRoom": "Apagar sala",
-    "menu.addRoom": "Criar sala aqui", "menu.pasteRoom": "Colar sala aqui",
+    "menu.addRoom": "Criar sala vazia aqui", "menu.addRoomFloors": "Criar sala com piso nas 3 linhas", "menu.pasteRoom": "Colar sala aqui",
     "confirm.deleteRoom": "Apagar esta sala?", "confirm.discard": "Há mudanças não salvas. Descartar?",
     "confirm.official": "Esta é uma fase original do jogo. Substituir o arquivo? (Para fazer uma versão sua, use “Salvar cópia”.)",
     "confirm.deleteLevel": "Mover a fase “%1” para a lixeira (mylevels/.trash)?",
@@ -102,11 +104,11 @@ const I18N = {
 <h3>Desenhar</h3>
 <ul>
 <li>Escolha uma peça à esquerda e <b>clique ou arraste</b> no mapa (o ponteiro do mouse mostra a peça). <b>Esc</b> ou o <b>Ponteiro</b> soltam a peça.</li>
-<li><b>Shift + arrastar</b>: preenche um retângulo. <b>Alt + clique</b> (ou botão do meio): copia a peça do mapa.</li>
+<li><b>Shift + arrastar</b>: preenche um retângulo. <b>Ctrl + clique</b> (qualquer um dos dois Ctrl, ou o botão do meio): copia a peça do mapa; de novo na mesma casa, copia a decoração ou o personagem que está nela.</li>
 <li><b>Decoração e personagens</b> ficam por cima da peça (uma tocha num piso, um guarda num piso…).</li>
-<li>Clique num <b>“+”</b> ao lado de uma sala para criar uma sala nova. <b>Botão direito</b> numa sala: copiar, colar, apagar, testar dali.</li>
+<li>Clique num <b>“+”</b> ao lado de uma sala para criar uma sala nova, vazia (com o botão direito no “+” dá para criar uma já com piso). <b>Botão direito</b> numa sala: apagar a peça (ou só a decoração ou o personagem dela), copiar, colar, apagar a sala, testar dali.</li>
 <li>Portões, placas e saída têm um <b>id</b> (0–F): a placa abre o portão com o mesmo id. Ids 8–F ficam abertos para sempre.</li>
-<li>Teclado: clique no mapa e use as <b>setas</b>; <b>Espaço</b> pinta, <b>Delete</b> apaga, <b>I</b> copia a peça, <b>Shift+F10</b> abre o menu.</li>
+<li>Teclado: clique no mapa e use as <b>setas</b>; <b>Espaço</b> pinta, <b>Delete</b> apaga (de novo: a decoração que sobrou), <b>I</b> copia a peça, <b>Shift+F10</b> abre o menu.</li>
 <li><b>Ctrl+Z / Ctrl+Y</b> desfazer/refazer · <b>Ctrl+S</b> salvar · <b>+ / −</b> ou <b>Ctrl+roda</b> zoom · <b>F5</b> testar.</li>
 </ul>
 <h3>Verificar</h3>
@@ -132,6 +134,7 @@ const I18N = {
     "tool.pointer": "Pointer", "tool.pointerTip": "No piece chosen (Esc)",
     "tool.pointerNote": "No piece chosen: clicking the map changes nothing. Pick a piece to draw; Esc comes back to the pointer.",
     "msg.pickPiece": "Pick a piece on the left to draw.",
+    "msg.pickAgain": "Ctrl+click the same tile again to pick: %1",
     "show.grid": "Grid", "show.ids": "Ids", "show.links": "Links", "show.reach": "Reach", "show.route": "Route",
     "show.reachTip": "Marks the places where the prince can stand",
     "show.routeTip": "Shows the shortest way to the exit",
@@ -156,9 +159,10 @@ const I18N = {
     "val.help": "The checker explores the level with the game's moves. Click an item to see where it is on the map.",
     "yes": "yes", "no": "no",
     "menu.testRight": "▶ Test from here (facing →)", "menu.testLeft": "▶ Test from here (facing ←)",
-    "menu.snapshot": "📷 See it in the emulator", "menu.pick": "Pick this piece (Alt+click)",
+    "menu.snapshot": "📷 See it in the emulator", "menu.pick": "Pick this piece (Ctrl+click)",
+    "menu.erase": "Erase %1", "menu.eraseNone": "Erase piece (the tile is already empty)",
     "menu.copyRoom": "Copy room", "menu.pasteOver": "Paste room here (replace)", "menu.deleteRoom": "Delete room",
-    "menu.addRoom": "Make a room here", "menu.pasteRoom": "Paste room here",
+    "menu.addRoom": "Make an empty room here", "menu.addRoomFloors": "Make a room with floor on all 3 rows", "menu.pasteRoom": "Paste room here",
     "confirm.deleteRoom": "Delete this room?", "confirm.discard": "There are unsaved changes. Discard them?",
     "confirm.official": "This is one of the game's own levels. Overwrite its file? (To make your own version, use “Save copy”.)",
     "confirm.deleteLevel": "Move level “%1” to the trash (mylevels/.trash)?",
@@ -220,11 +224,11 @@ const I18N = {
 <h3>Drawing</h3>
 <ul>
 <li>Pick a piece on the left and <b>click or drag</b> on the map (the mouse pointer shows the piece). <b>Esc</b> or the <b>Pointer</b> let go of it.</li>
-<li><b>Shift + drag</b>: fill a rectangle. <b>Alt + click</b> (or middle button): pick the piece from the map.</li>
+<li><b>Shift + drag</b>: fill a rectangle. <b>Ctrl + click</b> (either Ctrl key, or the middle button): pick the piece from the map; again on the same tile, pick the decoration or character on it.</li>
 <li><b>Decorations and characters</b> sit on top of a piece (a torch on a floor, a guard on a floor…).</li>
-<li>Click a <b>“+”</b> next to a room to make a new room. <b>Right-click</b> a room: copy, paste, delete, test from there.</li>
+<li>Click a <b>“+”</b> next to a room to make a new, empty room (right-click the “+” for one with floors already in). <b>Right-click</b> a room: erase the piece (or just its decoration or character), copy, paste, delete the room, test from there.</li>
 <li>Gates, plates and the exit have an <b>id</b> (0–F): a plate works the gate with the same id. Ids 8–F stay open for good.</li>
-<li>Keyboard: click the map and use the <b>arrows</b>; <b>Space</b> paints, <b>Delete</b> erases, <b>I</b> picks, <b>Shift+F10</b> opens the menu.</li>
+<li>Keyboard: click the map and use the <b>arrows</b>; <b>Space</b> paints, <b>Delete</b> erases (again: the decoration left behind), <b>I</b> picks, <b>Shift+F10</b> opens the menu.</li>
 <li><b>Ctrl+Z / Ctrl+Y</b> undo/redo · <b>Ctrl+S</b> save · <b>+ / −</b> or <b>Ctrl+wheel</b> zoom · <b>F5</b> test.</li>
 </ul>
 <h3>Checking</h3>

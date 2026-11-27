@@ -25,11 +25,14 @@ compilados dos fontes (GPL v2) para Linux e macOS.
 ### Usar
 
 - Escolha uma peça à esquerda e clique/arraste no mapa (o ponteiro do mouse
-  mostra a peça). **Shift+arrastar** preenche um retângulo; **Alt+clique**
-  copia a peça do mapa; **Esc** (ou o **Ponteiro**) solta a peça.
-- Clique num **+** ao lado de uma sala para criar outra. **Botão direito**:
-  copiar/colar/apagar sala, **testar daqui**, **ver no emulador** (a sala
-  como o jogo a desenha).
+  mostra a peça). **Shift+arrastar** preenche um retângulo; **Ctrl+clique**
+  (qualquer um dos dois Ctrl) copia a peça do mapa (de novo na mesma casa:
+  a decoração ou o personagem que está nela); **Esc** (ou o **Ponteiro**)
+  solta a peça.
+- Clique num **+** ao lado de uma sala para criar outra, vazia (botão direito
+  no **+**: uma sala já com piso nas 3 linhas). **Botão direito** numa sala:
+  apagar a peça (ou só a decoração ou o personagem dela), copiar/colar/apagar
+  sala, **testar daqui**, **ver no emulador** (a sala como o jogo a desenha).
 - A aba **Verificação** roda o verificador do jogo (`tools/check.py`) a cada
   mudança: saída alcançável, becos sem saída, pisos soltos que prendem o
   jogador, portões que dá para pular, lâminas soltas, itens inalcançáveis,
@@ -41,8 +44,9 @@ compilados dos fontes (GPL v2) para Linux e macOS.
 - A aba **Campanha** monta a lista de fases de um jogo completo (as originais,
   as suas, em qualquer ordem), verifica todas, gera a ROM
   (`build/editor/game-<nome>/nights.rom`) e abre para jogar.
-- Teclado: setas movem o cursor no mapa, Espaço pinta, Delete apaga, I copia
-  a peça, Shift+F10 abre o menu; Ctrl+Z/Ctrl+Y, Ctrl+S, +/−.
+- Teclado: setas movem o cursor no mapa, Espaço pinta, Delete apaga (de novo:
+  a decoração que sobrou), I copia a peça, Shift+F10 abre o menu;
+  Ctrl+Z/Ctrl+Y, Ctrl+S, +/−.
 
 Onde fica cada coisa: suas fases em `mylevels/`, campanhas em `campaigns/`,
 as 12 fases do jogo em `levels/` (o editor pede confirmação antes de
@@ -85,8 +89,10 @@ Set their paths in `editor/config.json` (see `config.example.json`) if they
 are not in `../jzintv/bin/` and `../`.
 
 **Use:** paint pieces on the map (the mouse pointer shows the piece;
-Shift+drag = rectangle, Alt+click = pick, Esc or the Pointer = no piece),
-click a **+** to add a room, right-click for room actions, *test from here* and
+Shift+drag = rectangle, Ctrl+click = pick, again on the same tile = its
+decoration or character, Esc or the Pointer = no piece),
+click a **+** to add an empty room (right-click it for one with floors),
+right-click to erase a piece or for room actions, *test from here* and
 *see it in the emulator*. The **Check** tab runs the game's own level checker
 on every change and points at each problem on the map. **Test level** (F5)
 builds a cartridge with just that level and opens it in jzIntv. The

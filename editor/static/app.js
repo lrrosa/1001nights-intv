@@ -182,22 +182,61 @@ function applyTool(R, C) {
     setTile(R, C, t + m);
   }
 }
+// A tile holds a piece and maybe a decoration or character on top ("|t" =
+// pillar + torch; painting a piece keeps them). Picking takes the piece,
+// except on plain floor or empty space, where the decoration or character is
+// what there is to pick; picking the same tile again takes the other part.
+function tileParts(t) {
+  const parts = [["type", t[0]]];
+  if (IDTYPES.indexOf(t[0]) < 0 && POTIONS.indexOf(t[0]) < 0) {
+    const m = modOf(t);
+    if (ACTORS.indexOf(m) >= 0 || "tbw".indexOf(m) >= 0) {
+      if (t[0] === "_" || t[0] === ".") parts.unshift(["mod", m]);
+      else parts.push(["mod", m]);
+    }
+  }
+  return parts;
+}
+function partName(kind, code) {
+  const t = (kind === "type" ? S.info.tiles : S.info.mods).find(x => x[0] === code);
+  return t ? tileName(t) : code;
+}
+// erase one part of a tile: "type" = the piece becomes empty space (a
+// decoration stays, a character cannot stand on nothing), "mod" = take off
+// just the decoration or character
+// The Delete key erases the piece first; once the tile is empty space, the
+// next Delete takes off what is left on it (a torch, wall patch, window).
+const deleteKind = t => (t && t[0] === "." ? "mod" : "type");
+function eraseAt(R, C, kind) {
+  const save = S.tool;
+  S.tool = { kind, code: "." };
+  beginEdit();
+  applyTool(R, C);
+  endEdit();
+  S.tool = save;
+}
 function pick(R, C) {
   const t = tile(R, C);
   if (!t || t === "--") return;
-  if (ACTORS.indexOf(t[1]) >= 0 || "tbw".indexOf(t[1]) >= 0) selectTool("mod", t[1]);
-  else {
-    selectTool("type", t[0]);
-    if (t[0] === "C") S.phase = parseInt(t[1], 16);
-    if (t[0] === "P" || t[0] === "D") S.plateId = parseInt(t[1], 16);
-    if ("GgE".indexOf(t[0]) >= 0) S.gateId = parseInt(t[1], 16);
-    updateIdPicker();
+  const parts = tileParts(t);
+  const p = S.picked;
+  const i = p && p.R === R && p.C === C && p.tok === t ? (p.i + 1) % parts.length : 0;
+  S.picked = { R, C, tok: t, i };
+  const [kind, code] = parts[i];
+  if (kind === "type") {
+    if (code === "C") S.phase = parseInt(t[1], 16);
+    if (code === "P" || code === "D") S.plateId = parseInt(t[1], 16);
+    if ("GgE".indexOf(code) >= 0) S.gateId = parseInt(t[1], 16);
   }
+  selectTool(kind, code);
+  if (parts.length > 1) toast(tr("msg.pickAgain", partName(...parts[1 - i])));
 }
 
 // ---------------------------------------------------------------- rooms
-function newRoomTiles() {
-  return [Array(10).fill("__"), Array(10).fill("__"), Array(10).fill("__")];
+// a new room is empty space, ready to draw in; "floors" = floor on all 3 rows
+function newRoomTiles(kind) {
+  const t = kind === "floors" ? "__" : "..";
+  return [Array(10).fill(t), Array(10).fill(t), Array(10).fill(t)];
 }
 function ensureRoomSlot(gx, gy) {
   // grow the map so that room (gx, gy) exists as a slot; returns the new coords
@@ -463,7 +502,13 @@ function bindMap() {
       return;
     }
     S.cursor = { R: h.R, C: h.C };
-    if (e.altKey || e.button === 1) { pick(h.R, h.C); e.preventDefault(); return; }
+    // pick: Ctrl+click (either Ctrl key; Cmd on a Mac), middle button, or Alt+click as before
+    if (e.ctrlKey || e.metaKey || e.altKey || e.button === 1) {
+      pick(h.R, h.C);
+      S.pickedAt = e.timeStamp;
+      e.preventDefault();
+      return;
+    }
     if (S.tool.kind === "pointer") { draw(); return; }
     if (e.shiftKey) { S.rectFrom = { R: h.R, C: h.C }; cv.setPointerCapture(e.pointerId); draw(); return; }
     painting = true;
@@ -502,6 +547,8 @@ function bindMap() {
   cv.addEventListener("pointerleave", () => { S.hover = null; S._hk = ""; showHover(null); draw(); });
   cv.addEventListener("contextmenu", e => {
     e.preventDefault();
+    // on a Mac, Ctrl+click also asks for the menu; that click was a pick
+    if (e.ctrlKey && S.pickedAt != null && e.timeStamp - S.pickedAt < 1000) return;
     const h = hit(...mapPos(e));
     if (h) openMenu(e.clientX, e.clientY, h);
   });
@@ -528,10 +575,7 @@ function bindMap() {
       else edit(() => applyTool(c.R, c.C));
     } else if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
-      const save = S.tool;
-      S.tool = { kind: "type", code: "." };
-      edit(() => applyTool(c.R, c.C));
-      S.tool = save;
+      eraseAt(c.R, c.C, deleteKind(tile(c.R, c.C)));
     } else if (e.key === "i" || e.key === "I") {
       pick(c.R, c.C);
     } else if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
@@ -596,6 +640,7 @@ function openMenu(x, y, h) {
   };
   if (h.ghost) {
     item(tr("menu.addRoom"), () => addRoom(h.gx, h.gy), !nextToRoom(h.gx, h.gy));
+    item(tr("menu.addRoomFloors"), () => addRoom(h.gx, h.gy, newRoomTiles("floors")), !nextToRoom(h.gx, h.gy));
     item(tr("menu.pasteRoom"), () => addRoom(h.gx, h.gy, S.clip), !S.clip || !nextToRoom(h.gx, h.gy));
   } else {
     const t = tile(h.R, h.C);
@@ -604,6 +649,16 @@ function openMenu(x, y, h) {
     item(tr("menu.testLeft"), () => testLevel([h.R, h.C, 1]), !floor);
     item(tr("menu.snapshot"), () => snapshotAt(h), !floor);
     item(tr("menu.pick"), () => pick(h.R, h.C));
+    // erase what is on this tile: each part on its own (pillar, its torch)
+    let erasable = 0;
+    for (const [kind, code] of tileParts(t)) {
+      if (kind === "type" && code === ".") continue;        // empty space: nothing to erase
+      const name = partName(kind, code);
+      const label = tr("menu.erase", name.charAt(0).toLowerCase() + name.slice(1)) + (kind === deleteKind(t) ? " (Delete)" : "");
+      item(label, () => eraseAt(h.R, h.C, kind));
+      erasable++;
+    }
+    if (!erasable) item(tr("menu.eraseNone"), null, true);
     // (a copied room leaves the prince's start behind: there is only one)
     item(tr("menu.copyRoom"), () => { S.clip = roomTiles(h.gx, h.gy).map(r => r.map(t => "@a".indexOf(t[1]) >= 0 ? plain(t[0]) : t)); toast(tr("msg.copied")); });
     item(tr("menu.pasteOver"), () => edit(() => putRoom(h.gx, h.gy, S.clip)), !S.clip);
