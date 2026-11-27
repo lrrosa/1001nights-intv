@@ -49,6 +49,7 @@
 #include "locutus/locutus_adapt.h"
 #include "cheat/cheat.h"
 #include "cfg/mapping.h"
+#include "sdl_jzintv.h"
 #include "cfg/cfg.h"
 
 #include "emscripten/web_files.h"
@@ -261,6 +262,23 @@ int jzintv_entry_point(int argc, char *argv[])
     jzintv_state = JZINTV_RELOAD;
     emscripten_set_main_loop(jzintv_state_machine, 0, 0);
 
+    return 0;
+}
+
+/* ------------------------------------------------------------------------ */
+/*  Sound.  Makefile.web builds snd/snd_sdl.c with SDL_OpenAudio renamed to  */
+/*  this.  jzIntv asks for 16-bit mono and lets SDL change the format, then */
+/*  converts itself with SDL_AudioCVT, which its Emscripten build leaves    */
+/*  out -- and Web Audio always gives float, so snd_init() failed and the   */
+/*  game was silent.  Passing NULL makes SDL take exactly 'wanted' and do   */
+/*  the conversion internally.                                              */
+/* ------------------------------------------------------------------------ */
+int web_SDL_OpenAudio(SDL_AudioSpec *wanted, SDL_AudioSpec *actual)
+{
+    if (SDL_OpenAudio(wanted, NULL) < 0)
+        return -1;
+    if (actual)
+        *actual = *wanted;
     return 0;
 }
 

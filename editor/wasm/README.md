@@ -42,6 +42,14 @@ node editor/wasm/test_as1600.js editor/static/play/as1600.js src build   # optio
   button (jump), X/C/Ctrl = lower buttons (action), P = keypad (pause), Esc = close.
 * The emulation is paced by the clock (`jzintv_web.c`), not one frame per
   `requestAnimationFrame`, so it runs at the right speed on 120/144 Hz screens.
+* Sound: jzIntv's `snd/snd_sdl.c` converts formats itself with `SDL_AudioCVT`,
+  which its Emscripten build leaves out, and Web Audio only takes float
+  samples, so as is the game would be silent. `Makefile.web` compiles that
+  file with `SDL_OpenAudio` renamed to `web_SDL_OpenAudio()` (in
+  `jzintv_web.c`), which lets SDL do the conversion. The jzIntv checkout
+  itself is not changed.
+* While the browser tab is hidden it slows `requestAnimationFrame` down, so
+  the game crawls (and goes quiet) until you come back.
 
 ## EXEC and GROM
 

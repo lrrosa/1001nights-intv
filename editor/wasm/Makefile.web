@@ -65,6 +65,14 @@ clean:
 %.$(O): %.c
 	$(CC) -o $@ $(CFLAGS) -c $<
 
+# Sound: snd/snd_sdl.c opens the device with SDL_OpenAudio(wanted, actual)
+# and converts with SDL_AudioCVT when SDL picks another format -- but that
+# conversion is left out of jzIntv's Emscripten build, and Web Audio only
+# takes float samples, so sound got disabled.  Send that one call to
+# web_SDL_OpenAudio() in jzintv_web.c, which lets SDL do the conversion.
+snd/snd_sdl.$(O): CFLAGS += -DSDL_OpenAudio=web_SDL_OpenAudio
+snd/snd_sdl.$(O): Makefile.web
+
 pads/pads_intv2pc.$(O):
 	$(CC) -o pads/pads_intv2pc.$(O) $(CFLAGS) -c pads/pads_intv2pc.c
 

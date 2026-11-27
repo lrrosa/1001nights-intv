@@ -10,6 +10,7 @@
   const msg = document.getElementById("msg");
   let mod = null, started = false, texts = {};
   const log = [];
+  window.jzintvLog = log;               // for debugging: jzIntv's console output
 
   // Keyboard -> left hand controller.  The game reads both controllers;
   // top side button = jump, lower side buttons = action, keypad = pause.
