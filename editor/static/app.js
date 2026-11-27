@@ -20,7 +20,7 @@ const S = {
   info: null, gfx: null, levels: [], campaigns: [],
   id: null, official: false, model: null, dirty: false,
   undo: [], redo: [], stroke: null,
-  tool: { code: "_", kind: "type" }, gateId: "auto", plateId: 0, phase: 0,
+  tool: { code: "", kind: "pointer" }, gateId: "auto", plateId: 0, phase: 0,
   zoom: store.get("zoom", 2),
   show: Object.assign({ grid: true, ids: true, links: true, reach: false, route: true }, store.get("show", {})),
   val: null, valSeq: 0, valTimer: null, sel: -1,
@@ -137,6 +137,7 @@ function applyTool(R, C) {
   const cur = tile(R, C);
   if (!cur || cur === "--") return;
   const tool = S.tool;
+  if (tool.kind === "pointer") return;      // no piece chosen: only look
   if (tool.kind === "type") {
     const t = tool.code;
     let m = ".";
@@ -463,6 +464,7 @@ function bindMap() {
     }
     S.cursor = { R: h.R, C: h.C };
     if (e.altKey || e.button === 1) { pick(h.R, h.C); e.preventDefault(); return; }
+    if (S.tool.kind === "pointer") { draw(); return; }
     if (e.shiftKey) { S.rectFrom = { R: h.R, C: h.C }; cv.setPointerCapture(e.pointerId); draw(); return; }
     painting = true;
     cv.setPointerCapture(e.pointerId);
@@ -476,6 +478,7 @@ function bindMap() {
     if (key !== S._hk) {
       S._hk = key;
       S.hover = h;
+      setMapCursor(h);
       showHover(h);
       if (painting && h && !h.ghost) applyTool(h.R, h.C);
       draw();
@@ -521,6 +524,7 @@ function bindMap() {
     } else if (e.key === " " || e.key === "Enter") {
       e.preventDefault();
       if (tile(c.R, c.C) === "--") addRoom(Math.floor(c.C / 10), Math.floor(c.R / 3));
+      else if (S.tool.kind === "pointer") flash(tr("msg.pickPiece"));
       else edit(() => applyTool(c.R, c.C));
     } else if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
@@ -618,6 +622,23 @@ function tileName(t) { return S.lang === "pt" ? t[3] : t[2]; }
 function buildPalette() {
   const pal = $("#palette-items");
   pal.innerHTML = "";
+  // the pointer: no piece chosen (Esc comes back here)
+  const psec = document.createElement("section");
+  psec.className = "pgroup ptr";
+  const pb = document.createElement("button");
+  pb.className = "pbtn";
+  pb.dataset.kind = "pointer"; pb.dataset.code = "";
+  pb.title = tr("tool.pointerTip");
+  pb.innerHTML = '<svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M9 4v21l5.5-5.2 3.6 8.2 3.4-1.5-3.6-8.1H25z" fill="currentColor" stroke="var(--bg)" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+  const psp = document.createElement("span");
+  psp.textContent = tr("tool.pointer") + " ";
+  const pkb = document.createElement("kbd");
+  pkb.textContent = "Esc";
+  psp.appendChild(pkb);
+  pb.appendChild(psp);
+  pb.addEventListener("click", () => selectTool("pointer", ""));
+  psec.appendChild(pb);
+  pal.appendChild(psec);
   const groups = [["terrain", "type"], ["traps", "type"], ["gates", "type"], ["items", "type"], ["deco", "mod"], ["actor", "mod"]];
   for (const [g, kind] of groups) {
     const sec = document.createElement("section");
@@ -653,12 +674,14 @@ function drawIcons() {
   const ti = S.model ? themeIdx() : 0;
   const opts = { skill: S.model ? parseInt(M().header.guard || "0", 10) : 0, sorcerer: S.model && M().header.sorcerer === "yes" };
   for (const b of $$(".pbtn")) {
+    if (b.dataset.kind === "pointer") continue;
     const code = b.dataset.code;
     let tok;
     if (b.dataset.kind === "type") tok = code + (IDTYPES.indexOf(code) >= 0 ? "0" : ".");
     else tok = "_" + code;
     b.querySelector("canvas").getContext("2d").putImageData(Render.icon(tok, ti, opts), 0, 0);
   }
+  updateMapCursor();
 }
 function selectTool(kind, code) {
   S.tool = { kind, code };
@@ -668,14 +691,57 @@ function selectTool(kind, code) {
     b.setAttribute("aria-pressed", on ? "true" : "false");
   }
   updateIdPicker();
+  updateMapCursor();
+  if (kind === "pointer") {
+    $("#toolName").textContent = tr("tool.pointer");
+    $("#toolNote").textContent = tr("tool.pointerNote");
+    return;
+  }
   const t = (kind === "type" ? S.info.tiles : S.info.mods).find(x => x[0] === code);
   $("#toolName").textContent = t ? tileName(t) : "";
   $("#toolNote").textContent = t ? (S.lang === "pt" ? (TIPS_PT[kind + code] || t[4]) : t[4]) : "";
 }
+
+// the mouse pointer over the map carries the chosen piece (its palette icon)
+function toolCursor() {
+  if (S.tool.kind === "pointer") return "default";
+  const b = $$(".pbtn").find(x => x.dataset.kind === S.tool.kind && x.dataset.code === S.tool.code);
+  const icon = b && b.querySelector("canvas");
+  if (!icon) return "crosshair";
+  const c = document.createElement("canvas");
+  c.width = 44; c.height = 44;
+  const x = c.getContext("2d");
+  x.imageSmoothingEnabled = false;
+  x.fillStyle = "#000";
+  x.fillRect(9, 9, 34, 34);
+  x.drawImage(icon, 10, 10);
+  x.strokeStyle = "#ffd36b";
+  x.lineWidth = 2;
+  x.strokeRect(9, 9, 34, 34);
+  // arrow, tip at (1, 1) = the hot spot
+  x.beginPath();
+  x.moveTo(1, 1); x.lineTo(1, 16); x.lineTo(5, 12); x.lineTo(8, 18);
+  x.lineTo(10.5, 17); x.lineTo(7.5, 11); x.lineTo(13, 11); x.closePath();
+  x.fillStyle = "#fff"; x.fill();
+  x.lineWidth = 1.2; x.strokeStyle = "#000"; x.stroke();
+  return `url(${c.toDataURL()}) 1 1, crosshair`;
+}
+function updateMapCursor() {
+  S.toolCursor = toolCursor();
+  setMapCursor(S.hover);
+}
+function setMapCursor(h) {
+  const cv = $("#map");
+  if (!cv || !S.model) return;
+  let want = "default";
+  if (h && h.ghost) want = nextToRoom(h.gx, h.gy) || roomNumbers().size === 0 ? "pointer" : "default";
+  else if (h) want = S.toolCursor || "default";
+  if (cv.style.cursor !== want) cv.style.cursor = want;
+}
 function updateIdPicker() {
   const box = $("#idpick");
   const c = S.tool.kind === "type" ? S.tool.code : "";
-  if (IDTYPES.indexOf(c) < 0) { box.hidden = true; return; }
+  if (!c || IDTYPES.indexOf(c) < 0) { box.hidden = true; return; }
   box.hidden = false;
   const isGate = "GgE".indexOf(c) >= 0, isPlate = "PD".indexOf(c) >= 0;
   $("#idLabel").textContent = c === "C" ? tr("id.phase") : isPlate ? tr("id.plate") : tr("id.gate");
@@ -1150,7 +1216,13 @@ async function main() {
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); }
     else if (e.key === "+" || e.key === "=") setZoom(S.zoom + 1);
     else if (e.key === "-") setZoom(S.zoom - 1);
-    else if (e.key === "Escape") { hideMenu(); S.rectFrom = null; draw(); }
+    else if (e.key === "Escape") {
+      if (document.querySelector("dialog[open]")) return;
+      const cancelled = !$("#ctxmenu").hidden || S.rectFrom;
+      hideMenu(); S.rectFrom = null;
+      if (!cancelled) selectTool("pointer", "");
+      draw();
+    }
     else if (e.key === "F5" && !e.ctrlKey) { e.preventDefault(); testLevel(null); }
   });
   document.addEventListener("pointerdown", e => { if (!e.target.closest("#ctxmenu")) hideMenu(); });

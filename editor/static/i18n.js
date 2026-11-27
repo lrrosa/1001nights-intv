@@ -11,6 +11,9 @@ const I18N = {
     "btn.testTip": "Monta um cartucho só com esta fase e abre no emulador (F5)",
     "btn.help": "Ajuda", "btn.lang": "Mudar idioma", "level": "Fase",
     "palette": "Peças", "zoomIn": "Aumentar zoom", "zoomOut": "Diminuir zoom",
+    "tool.pointer": "Ponteiro", "tool.pointerTip": "Nenhuma peça escolhida (Esc)",
+    "tool.pointerNote": "Nenhuma peça escolhida: clicar no mapa não muda nada. Escolha uma peça para desenhar; Esc volta para o ponteiro.",
+    "msg.pickPiece": "Escolha uma peça à esquerda para desenhar.",
     "show.grid": "Grade", "show.ids": "Ids", "show.links": "Ligações", "show.reach": "Alcance", "show.route": "Rota",
     "show.reachTip": "Marca os lugares onde o príncipe consegue ficar de pé",
     "show.routeTip": "Mostra o caminho mais curto até a saída",
@@ -98,7 +101,7 @@ const I18N = {
     "help.html": `
 <h3>Desenhar</h3>
 <ul>
-<li>Escolha uma peça à esquerda e <b>clique ou arraste</b> no mapa.</li>
+<li>Escolha uma peça à esquerda e <b>clique ou arraste</b> no mapa (o ponteiro do mouse mostra a peça). <b>Esc</b> ou o <b>Ponteiro</b> soltam a peça.</li>
 <li><b>Shift + arrastar</b>: preenche um retângulo. <b>Alt + clique</b> (ou botão do meio): copia a peça do mapa.</li>
 <li><b>Decoração e personagens</b> ficam por cima da peça (uma tocha num piso, um guarda num piso…).</li>
 <li>Clique num <b>“+”</b> ao lado de uma sala para criar uma sala nova. <b>Botão direito</b> numa sala: copiar, colar, apagar, testar dali.</li>
@@ -126,6 +129,9 @@ const I18N = {
     "btn.testTip": "Builds a cartridge with just this level and opens it in the emulator (F5)",
     "btn.help": "Help", "btn.lang": "Change language", "level": "Level",
     "palette": "Pieces", "zoomIn": "Zoom in", "zoomOut": "Zoom out",
+    "tool.pointer": "Pointer", "tool.pointerTip": "No piece chosen (Esc)",
+    "tool.pointerNote": "No piece chosen: clicking the map changes nothing. Pick a piece to draw; Esc comes back to the pointer.",
+    "msg.pickPiece": "Pick a piece on the left to draw.",
     "show.grid": "Grid", "show.ids": "Ids", "show.links": "Links", "show.reach": "Reach", "show.route": "Route",
     "show.reachTip": "Marks the places where the prince can stand",
     "show.routeTip": "Shows the shortest way to the exit",
@@ -213,7 +219,7 @@ const I18N = {
     "help.html": `
 <h3>Drawing</h3>
 <ul>
-<li>Pick a piece on the left and <b>click or drag</b> on the map.</li>
+<li>Pick a piece on the left and <b>click or drag</b> on the map (the mouse pointer shows the piece). <b>Esc</b> or the <b>Pointer</b> let go of it.</li>
 <li><b>Shift + drag</b>: fill a rectangle. <b>Alt + click</b> (or middle button): pick the piece from the map.</li>
 <li><b>Decorations and characters</b> sit on top of a piece (a torch on a floor, a guard on a floor…).</li>
 <li>Click a <b>“+”</b> next to a room to make a new room. <b>Right-click</b> a room: copy, paste, delete, test from there.</li>

@@ -24,8 +24,9 @@ compilados dos fontes (GPL v2) para Linux e macOS.
 
 ### Usar
 
-- Escolha uma peça à esquerda e clique/arraste no mapa. **Shift+arrastar**
-  preenche um retângulo; **Alt+clique** copia a peça do mapa.
+- Escolha uma peça à esquerda e clique/arraste no mapa (o ponteiro do mouse
+  mostra a peça). **Shift+arrastar** preenche um retângulo; **Alt+clique**
+  copia a peça do mapa; **Esc** (ou o **Ponteiro**) solta a peça.
 - Clique num **+** ao lado de uma sala para criar outra. **Botão direito**:
   copiar/colar/apagar sala, **testar daqui**, **ver no emulador** (a sala
   como o jogo a desenha).
@@ -83,7 +84,8 @@ Needs Python 3 with Pillow; testing and building need jzIntv (`as1600`,
 Set their paths in `editor/config.json` (see `config.example.json`) if they
 are not in `../jzintv/bin/` and `../`.
 
-**Use:** paint pieces on the map (Shift+drag = rectangle, Alt+click = pick),
+**Use:** paint pieces on the map (the mouse pointer shows the piece;
+Shift+drag = rectangle, Alt+click = pick, Esc or the Pointer = no piece),
 click a **+** to add a room, right-click for room actions, *test from here* and
 *see it in the emulator*. The **Check** tab runs the game's own level checker
 on every change and points at each problem on the map. **Test level** (F5)
