@@ -275,6 +275,8 @@ TILE_DEBRIS: PROC
         BEQ     @@keep
         CMPI    #T_DEBRIS, R0
         BEQ     @@keep
+        CMPI    #T_BONES, R0
+        BEQ     @@keep
         MVII    #T_DEBRIS, R3       ; plates lose their id
         JR      R5
 @@keep: ANDI    #$F0, R3
@@ -517,7 +519,7 @@ LOAD_ROOM: PROC
 ;; ======================================================================== ;;
 
 ; tiles whose bottom row is a floor slab (band)
-BANDTAB: DECLE  0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0
+BANDTAB: DECLE  0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0
 
 ;; RENDER_ROOM -- draw the whole room (rows 1-11; row 0 is the status bar)
 RENDER_ROOM: PROC
@@ -687,7 +689,7 @@ DRAW_TILE: PROC
 @@jt:   DECLE   DT_EMPTY, DT_FLOOR, DT_WALL, DT_PILLAR
         DECLE   DT_LOOSE, DT_SPIKES, DT_GATE, DT_PLATE
         DECLE   DT_PLATE, DT_POTION, DT_SWORD, DT_SLICER
-        DECLE   DT_EXIT, DT_DEBRIS, DT_EMPTY, DT_EMPTY
+        DECLE   DT_EXIT, DT_DEBRIS, DT_BONES, DT_EMPTY
         ENDP
 
 ; all DT_ handlers are jumped to with the return address on the stack
@@ -700,6 +702,17 @@ DT_EMPTY: PROC
 DT_FLOOR: PROC
         CALL    DRAW_DECO
         CALL    DRAW_BAND
+        PULR    R7
+        ENDP
+
+DT_BONES: PROC                      ; floor + bones in the right card
+        CALL    DRAW_DECO           ; (a torch fits in the left one)
+        CALL    DRAW_BAND
+        MVII    #C_BONES, R0
+        MVII    #2, R1
+        MVII    #1, R2
+        MVII    #CGREY, R3
+        CALL    CARDK
         PULR    R7
         ENDP
 
@@ -907,8 +920,10 @@ DT_PLATE: PROC
         MVI@    R1, R1
         ANDI    #15, R1
         CMPI    #T_FLOOR, R1
+        BEQ     @@nf
+        CMPI    #T_BONES, R1
         BNEQ    @@x
-        MVII    #3, R1
+@@nf:   MVII    #3, R1
         MVII    #2, R2
         MVII    #COL_FLOOR, R3
         CALL    CARDC

@@ -5,7 +5,7 @@
 "use strict";
 
 const Render = (() => {
-  const BAND = new Set("_|~^GgPDhLxfsCEr".split(""));
+  const BAND = new Set("_|~^GgPDhLxfsCErk".split(""));
   const POTION = { h: ["POTION_S", 2], L: ["POTION_B", 15], x: ["POTION_S", 5], f: ["POTION_S", 13] };
   let G = null;
   const rgb = [];
@@ -71,6 +71,8 @@ const Render = (() => {
           put(R + 2, C, POTION[t][0], POTION[t][1]);
         } else if (t === "s") {
           put(R + 2, C, "SWORD_L", 7); put(R + 2, C + 1, "SWORD_R", 7);
+        } else if (t === "k") {
+          put(R + 2, C + 1, "BONES", 8);
         } else if (t === "C") {
           put(R, C + 1, "SLC_TO", 7); put(R + 2, C + 1, "SLC_BO", 7);
         } else if (t === "E") {

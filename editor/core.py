@@ -50,6 +50,7 @@ TILES = [
     ("|", "terrain", "Pillar", "Pilar", "Floor with a pillar; the prince passes in front/behind."),
     ("~", "terrain", "Loose floor", "Piso solto", "Crumbles and falls when stepped on."),
     ("r", "terrain", "Debris", "Entulho", "Floor covered with rubble."),
+    ("k", "terrain", "Bones", "Ossos", "Floor with a skeleton's bones; only a torch fits as decoration."),
     ("^", "traps", "Spikes", "Espinhos", "Kill on landing; careful steps (hold A) pass safely."),
     ("C", "traps", "Blade (slicer)", "Lâmina", "Needs a wall above it. Modifier = phase 0-F."),
     ("G", "gates", "Gate (closed)", "Portão (fechado)", "Modifier = gate id 0-F. Ids 8-F stay open once raised."),

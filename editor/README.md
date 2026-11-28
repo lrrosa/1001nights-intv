@@ -33,6 +33,13 @@ compilados dos fontes (GPL v2) para Linux e macOS.
   no **+**: uma sala já com piso nas 3 linhas). **Botão direito** numa sala:
   apagar a peça (ou só a decoração ou o personagem dela), copiar/colar/apagar
   sala, **testar daqui**, **ver no emulador** (a sala como o jogo a desenha).
+- **Portões e placas:** ponha o portão e escolha embaixo da paleta se ele
+  **fecha sozinho** ou **fica aberto** depois que uma placa o abre. Depois
+  ponha a placa e clique no portão que ela abre (ou fecha). Passe o mouse numa
+  placa ou num portão para ver a ligação (verde = abre, vermelho = fecha);
+  botão direito na placa troca o portão, no portão troca "fecha sozinho" /
+  "fica aberto". O editor escolhe os números dos portões (no arquivo: 0–7
+  fecham sozinhos, 8–F ficam abertos) e nunca repete um.
 - A aba **Verificação** roda o verificador do jogo (`tools/check.py`) a cada
   mudança: saída alcançável, becos sem saída, pisos soltos que prendem o
   jogador, portões que dá para pular, lâminas soltas, itens inalcançáveis,
@@ -93,7 +100,12 @@ Shift+drag = rectangle, Ctrl+click = pick, again on the same tile = its
 decoration or character, Esc or the Pointer = no piece),
 click a **+** to add an empty room (right-click it for one with floors),
 right-click to erase a piece or for room actions, *test from here* and
-*see it in the emulator*. The **Check** tab runs the game's own level checker
+*see it in the emulator*. Gates and plates: put the gate down and choose under
+the palette whether it *shuts by itself* or *stays open* once a plate opens it;
+then put the plate down and click its gate. Point at a plate or gate to see the
+link (green = opens, red = shuts); right-click a plate to change its gate. The
+editor picks the gate numbers (in the file: 0–7 shut by themselves, 8–F stay
+open) and never repeats one. The **Check** tab runs the game's own level checker
 on every change and points at each problem on the map. **Test level** (F5)
 builds a cartridge with just that level and opens it in jzIntv. The
 **Campaign** tab orders levels into a full game, checks them all and builds

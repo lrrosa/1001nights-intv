@@ -12,6 +12,9 @@ const IDTYPES = "GgPDEC";
 const POTIONS = "hLxf";
 const ACTORS = "@a<>{}";
 const NODECO = "#|";        // the game draws no decoration on walls and pillars
+// a decoration the piece would hide: walls and pillars hide all; bones (in the
+// tile's right half) leave room for a torch only
+const covers = (t, m) => "tbw".indexOf(m) >= 0 && (NODECO.indexOf(t) >= 0 || (t === "k" && m !== "t"));
 const THEMES = ["dungeon", "palace", "tower"];
 const ID_COLORS = ["#ff5d5d", "#ffb347", "#ffe15d", "#9be15d", "#4fd1c5", "#5db7ff", "#8f7dff", "#e07dff",
                    "#ff8fab", "#d4a373", "#b8f2e6", "#a0c4ff", "#ffd6a5", "#caffbf", "#bdb2ff", "#fdffb6"];
@@ -21,7 +24,11 @@ const S = {
   info: null, gfx: null, levels: [], campaigns: [],
   id: null, official: false, model: null, dirty: false,
   undo: [], redo: [], stroke: null,
-  tool: { code: "", kind: "pointer" }, gateId: "auto", plateId: 0, phase: 0,
+  tool: { code: "", kind: "pointer" }, phase: 0,
+  gatePerm: false,      // new gates stay open once raised (else they shut again by themselves)
+  lastGate: null,       // number of the gate placed, picked or linked last (new plates start on it)
+  linking: null,        // { cells: [[R, C], ...] }: plates waiting for a click on their gate
+  placedPlates: null,   // plates the edit in progress put down
   zoom: store.get("zoom", 2),
   show: Object.assign({ grid: true, ids: true, links: true, reach: false, route: true }, store.get("show", {})),
   val: null, valSeq: 0, valTimer: null, sel: -1,
@@ -39,13 +46,14 @@ async function api(path, body) {
   return data;
 }
 
-function toast(msg, kind) {
+function toast(msg, kind, ms) {
   const el = document.createElement("div");
   el.className = "toast " + (kind || "");
   el.textContent = msg;
   $("#toasts").appendChild(el);
-  setTimeout(() => el.classList.add("out"), kind === "error" ? 7000 : 3500);
-  setTimeout(() => el.remove(), kind === "error" ? 7600 : 4100);
+  const t = ms || (kind === "error" ? 7000 : 3500);
+  setTimeout(() => el.classList.add("out"), t);
+  setTimeout(() => el.remove(), t + 600);
 }
 
 async function busy(label, fn) {
@@ -78,6 +86,7 @@ const snapshot = () => JSON.stringify({ header: M().header, notes: M().notes, ro
 
 function beginEdit() {
   S.stroke = { before: snapshot(), changed: false };
+  S.placedPlates = [];
 }
 function endEdit() {
   if (!S.stroke) return;
@@ -88,6 +97,10 @@ function endEdit() {
     markDirty();
   }
   S.stroke = null;
+  // new plates: ask for their gate
+  const placed = S.placedPlates;
+  S.placedPlates = null;
+  if (placed && placed.length) startLinking(placed);
 }
 function edit(fn) { beginEdit(); fn(); if (S.stroke) S.stroke.changed = true; endEdit(); }
 function markDirty() {
@@ -119,17 +132,148 @@ function restore(snap) {
   markDirty();
 }
 
-// ---------------------------------------------------------------- tools
-function usedIds(types) {
+// ---------------------------------------------------------------- gates and plates
+// Every gate and exit door has its own number 0-F (the game needs it); a
+// plate carries the number of the gate it opens or shuts. The editor picks
+// the numbers: gates 0-7 shut again by themselves a while after a plate
+// raises them, gates 8-F stay open; exit doors always stay open.
+const GATES = "GgE", PLATES = "PD";
+const hex = n => n.toString(16).toUpperCase();
+const idOf = tok => parseInt(tok[1], 16);
+const isGate = tok => !!tok && GATES.indexOf(tok[0]) >= 0;
+const isPlate = tok => !!tok && PLATES.indexOf(tok[0]) >= 0;
+const stayOpen = id => id >= 8;
+function cellsWhere(f) {
+  const out = [];
+  for (let R = 0; R < H(); R++) for (let C = 0; C < W(); C++) if (f(M().rows[R][C])) out.push([R, C]);
+  return out;
+}
+// gate numbers in use, leaving out the tile at (R, C) (the one being replaced)
+function gateIdsUsed(R, C) {
   const s = new Set();
-  for (const row of M().rows) for (const t of row) if (types.indexOf(t[0]) >= 0) s.add(parseInt(t[1], 16));
+  for (const [r, c] of cellsWhere(isGate)) if (r !== R || c !== C) s.add(idOf(tile(r, c)));
   return s;
 }
-function nextGateId() {
-  const used = usedIds("GgE");
-  for (let i = 0; i < 16; i++) if (!used.has(i)) return i;
-  return 0;
+// a free number: "timed" 0-7, "open" 8-F, "exit" any (8-F first: a door stays open anyway)
+function freeGateId(kind, used) {
+  const timed = [0, 1, 2, 3, 4, 5, 6, 7], open = [8, 9, 10, 11, 12, 13, 14, 15];
+  for (const i of kind === "timed" ? timed : kind === "open" ? open : open.concat(timed)) if (!used.has(i)) return i;
+  return null;
 }
+const gateKindOf = tok => (tok[0] === "E" ? "exit" : stayOpen(idOf(tok)) ? "open" : "timed");
+const fitsKind = (id, kind) => kind === "exit" || stayOpen(id) === (kind === "open");
+function noGateIdMsg(kind) {
+  const n = cellsWhere(isGate).length;
+  flash(n >= 16 ? tr("msg.tooManyGates") : kind === "timed" ? tr("msg.noTimedGate") : tr("msg.noOpenGate"));
+}
+// plates working gate number `from` work gate number `to` instead
+function relinkPlates(from, to) {
+  for (const [R, C] of cellsWhere(isPlate)) if (idOf(tile(R, C)) === from) setTile(R, C, tile(R, C)[0] + hex(to));
+}
+const gateCells = id => cellsWhere(t => isGate(t) && idOf(t) === id);
+const plateCells = id => cellsWhere(t => isPlate(t) && idOf(t) === id);
+// the gate a new plate at (R, C) starts on: the last one used, else the
+// nearest, else a number no gate has (then the checker says it has no gate)
+function startGateFor(R, C) {
+  const gates = cellsWhere(isGate);
+  if (S.lastGate !== null && gates.some(([r, c]) => idOf(tile(r, c)) === S.lastGate)) return S.lastGate;
+  let best = null, bd = Infinity;
+  for (const [r, c] of gates) {
+    const d = Math.abs(r - R) * 3 + Math.abs(c - C);
+    if (d < bd) { bd = d; best = idOf(tile(r, c)); }
+  }
+  if (best !== null) return best;
+  const f = freeGateId("exit", new Set());
+  return f === null ? 0 : f;
+}
+// change a gate between "shuts by itself" and "stays open" (a new number; its plates follow)
+function setGatePerm(R, C, perm) {
+  const t = tile(R, C), old = idOf(t);
+  if (stayOpen(old) === perm) return;
+  const used = gateIdsUsed(R, C);
+  const nid = freeGateId(perm ? "open" : "timed", used);
+  if (nid === null) { noGateIdMsg(perm ? "open" : "timed"); return; }
+  edit(() => {
+    setTile(R, C, t[0] + hex(nid));
+    if (!used.has(old)) relinkPlates(old, nid);
+  });
+  S.lastGate = nid;
+}
+// a level where gates share a number (the game refuses it): give the others new ones
+function fixSharedGateNumbers() {
+  const seen = new Set(), dups = [];
+  for (const [R, C] of cellsWhere(isGate)) {
+    const id = idOf(tile(R, C));
+    if (seen.has(id)) dups.push([R, C]); else seen.add(id);
+  }
+  if (!dups.length) return;
+  let fixed = 0;
+  edit(() => {
+    for (const [R, C] of dups) {
+      const t = tile(R, C), used = gateIdsUsed(-1, -1);
+      let nid = freeGateId(gateKindOf(t), used);
+      if (nid === null) nid = freeGateId("exit", used);
+      if (nid === null) continue;
+      setTile(R, C, t[0] + hex(nid));
+      fixed++;
+    }
+  });
+  if (fixed) toast(tr("msg.sharedGates", fixed), "warn", 12000);
+}
+// a copied room pasted somewhere: its gates get numbers no other gate has
+// (and its own plates follow them)
+function withFreshGates(tiles, gx, gy) {
+  const used = new Set();
+  for (const [R, C] of cellsWhere(isGate)) {
+    if (Math.floor(C / 10) !== gx || Math.floor(R / 3) !== gy) used.add(idOf(tile(R, C)));
+  }
+  const out = tiles.map(r => r.slice()), map = new Map();
+  for (const row of out) {
+    row.forEach((t, c) => {
+      if (!isGate(t)) return;
+      const id = idOf(t);
+      if (!used.has(id)) { used.add(id); return; }
+      const nid = freeGateId(gateKindOf(t), used);
+      if (nid === null) return;
+      used.add(nid); map.set(id, nid);
+      row[c] = t[0] + hex(nid);
+    });
+  }
+  for (const row of out) row.forEach((t, c) => { if (isPlate(t) && map.has(idOf(t))) row[c] = t[0] + hex(map.get(idOf(t))); });
+  return out;
+}
+
+// ---- linking: after a plate goes down, a click on a gate links it
+function startLinking(cells) {
+  if (!cellsWhere(isGate).length) { toast(tr("msg.placeGate")); return; }
+  S.linking = { cells };
+  const bar = $("#linkbar");
+  bar.textContent = tr(tile(cells[0][0], cells[0][1])[0] === "D" ? "link.shut" : "link.open");
+  bar.style.top = ($(".maptools").offsetHeight + 10) + "px";    // over the top of the map, under its tools
+  bar.hidden = false;
+  setMapCursor(S.hover);
+  draw();
+}
+function stopLinking() {
+  if (!S.linking) return;
+  S.linking = null;
+  $("#linkbar").hidden = true;
+  setMapCursor(S.hover);
+  draw();
+}
+function linkTo(R, C) {
+  const cells = S.linking ? S.linking.cells : [];
+  stopLinking();
+  const id = idOf(tile(R, C));
+  beginEdit();
+  for (const [r, c] of cells) if (isPlate(tile(r, c))) setTile(r, c, tile(r, c)[0] + hex(id));
+  endEdit();
+  S.lastGate = id;
+  toast(tr(tile(R, C)[0] === "E" ? "msg.linkedExit" : "msg.linked", roomNumbers().get(Math.floor(C / 10) + "," + Math.floor(R / 3))), "ok");
+  draw();
+}
+
+// ---------------------------------------------------------------- tools
 // a tile with no modifier, written the way the level files do ("__", "##",
 // "..", but "~.", "|." ...)
 const plain = t => ("_#.".indexOf(t) >= 0 ? t + t : t + ".");
@@ -143,18 +287,38 @@ function applyTool(R, C) {
     const t = tool.code;
     let m = ".";
     if (IDTYPES.indexOf(t) >= 0) {
-      if (t === "C") m = S.phase.toString(16).toUpperCase();
-      else if (t === "P" || t === "D") m = S.plateId.toString(16).toUpperCase();
-      else {
-        if (S.gateId === "auto" && (cur[0] === t || cur[0] + t === "Gg" || cur[0] + t === "gG")) m = cur[1];
-        else m = (S.gateId === "auto" ? nextGateId() : S.gateId).toString(16).toUpperCase();
-        S.plateId = parseInt(m, 16);
-        updateIdPicker();
+      if (t === "C") m = hex(S.phase);
+      else if (isPlate(t)) {
+        if (isPlate(cur)) m = cur[1];                 // a plate painted over keeps its gate
+        else {
+          m = hex(startGateFor(R, C));
+          if (S.placedPlates) S.placedPlates.push([R, C]);
+        }
+      } else {                                        // gate or exit door: a number of its own
+        const kind = t === "E" ? "exit" : S.gatePerm ? "open" : "timed";
+        const used = gateIdsUsed(R, C);
+        let id = isGate(cur) ? idOf(cur) : null;
+        if (id === null || used.has(id) || !fitsKind(id, kind)) {
+          const nid = freeGateId(kind, used);
+          if (nid === null) { noGateIdMsg(kind); return; }
+          if (id !== null && !used.has(id)) relinkPlates(id, nid);   // the same gate renumbered: its plates follow
+          id = nid;
+        }
+        setTile(R, C, t + hex(id));
+        S.lastGate = id;
+        if (!isGate(cur)) {
+          // plates left with no gate (put down first, or their gate was erased) now work this one
+          const ids = gateIdsUsed(-1, -1);
+          const lone = cellsWhere(k => isPlate(k) && !ids.has(idOf(k)));
+          for (const [r, c] of lone) setTile(r, c, tile(r, c)[0] + hex(id));
+          if (lone.length) toast(tr("msg.adopted", lone.length));
+        }
+        return;
       }
     } else if (POTIONS.indexOf(t) < 0 && IDTYPES.indexOf(cur[0]) < 0 && POTIONS.indexOf(cur[0]) < 0) {
       m = modOf(cur);                     // keep decorations and characters
       if (ACTORS.indexOf(m) >= 0 && (t === "." || t === "#")) m = ".";
-      if ("tbw".indexOf(m) >= 0 && NODECO.indexOf(t) >= 0) m = ".";   // covered: it would only hide there
+      if (covers(t, m)) m = ".";          // covered: it would only hide there
     }
     setTile(R, C, m === "." ? plain(t) : t + m);
   } else if (tool.kind === "mod") {
@@ -166,7 +330,7 @@ function applyTool(R, C) {
     }
     if (IDTYPES.indexOf(t) >= 0 || POTIONS.indexOf(t) >= 0) { flash(tr("msg.noModHere")); return; }
     if (ACTORS.indexOf(m) >= 0 && (t === "." || t === "#")) { flash(tr("msg.actorFloor")); return; }
-    if ("tbw".indexOf(m) >= 0 && NODECO.indexOf(t) >= 0) { flash(tr("msg.decoCovered")); return; }
+    if (covers(t, m)) { flash(tr(t === "k" ? "msg.decoBones" : "msg.decoCovered")); return; }
     if (m === "b" && themeIdx() === 2) { flash(tr("msg.patchTheme")); return; }
     if (m === "w" && themeIdx() !== 2) { flash(tr("msg.windowTheme")); return; }
     if (m === "@" || m === "a") {          // one prince
@@ -228,8 +392,8 @@ function pick(R, C) {
   const [kind, code] = parts[i];
   if (kind === "type") {
     if (code === "C") S.phase = parseInt(t[1], 16);
-    if (code === "P" || code === "D") S.plateId = parseInt(t[1], 16);
-    if ("GgE".indexOf(code) >= 0) S.gateId = parseInt(t[1], 16);
+    if (isPlate(t) || isGate(t)) S.lastGate = idOf(t);   // the next plate starts on this gate
+    if (code === "G" || code === "g") S.gatePerm = stayOpen(idOf(t));
   }
   selectTool(kind, code);
   if (parts.length > 1) toast(tr("msg.pickAgain", partName(...parts[1 - i])));
@@ -327,6 +491,26 @@ function roomCanvas(gx, gy) {
   return cv;
 }
 
+// one plate -> gate link; strong = solid, with an arrow head at the gate
+function drawLink(ctx, g, R1, C1, R2, C2, col, strong) {
+  const [x1, y1, w, h] = cellRect(R1, C1), [x2, y2] = cellRect(R2, C2);
+  const ax = x1 + w / 2, ay = y1 + h * 0.85, bx = x2 + w / 2, by = y2 + h / 2;
+  ctx.save();
+  ctx.strokeStyle = col; ctx.fillStyle = col;
+  ctx.globalAlpha = strong ? 1 : 0.5;
+  ctx.lineWidth = strong ? Math.max(2.5, g.z * 1.2) : Math.max(1.5, g.z * 0.7);
+  ctx.setLineDash(strong ? [] : [g.z * 3, g.z * 3]);
+  ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+  const L = Math.max(8, g.z * 4);
+  if (strong && Math.hypot(bx - ax, by - ay) > L * 1.5) {
+    const a = Math.atan2(by - ay, bx - ax);
+    ctx.beginPath(); ctx.moveTo(bx, by);
+    ctx.lineTo(bx - L * Math.cos(a - 0.45), by - L * Math.sin(a - 0.45));
+    ctx.lineTo(bx - L * Math.cos(a + 0.45), by - L * Math.sin(a + 0.45));
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
 function draw() {
   if (!S.model) return;
   const cv = $("#map"), ctx = cv.getContext("2d");
@@ -378,29 +562,52 @@ function draw() {
       ctx.fillRect(x + 2, y + h - Math.max(4, g.z * 3) - 2, w - 4, Math.max(4, g.z * 3));
     }
   }
-  // plate -> gate links
+  // plate -> gate links: faint, except those of the plate or gate under the
+  // mouse: solid, green = opens, red = shuts, with an arrow at the gate
   const ids = [];
   for (let R = 0; R < H(); R++) for (let C = 0; C < W(); C++) {
     const t = M().rows[R][C];
     if (IDTYPES.indexOf(t[0]) >= 0) ids.push([R, C, t]);
   }
-  if (S.show.links) {
+  const LINK = { P: "#59e07a", D: "#ff5d5d" };
+  const hv = S.hover && !S.hover.ghost ? tile(S.hover.R, S.hover.C) : null;
+  const focus = !S.linking && hv && (isGate(hv) || isPlate(hv)) ? idOf(hv) : null;
+  for (const [R, C, t] of ids) {
+    if (!isPlate(t)) continue;
+    const on = idOf(t) === focus;
+    if (!S.show.links && !on) continue;
+    for (const [R2, C2, t2] of ids) {
+      if (isGate(t2) && t2[1] === t[1]) drawLink(ctx, g, R, C, R2, C2, on ? LINK[t[0]] : ID_COLORS[idOf(t)], on);
+    }
+  }
+  if (focus !== null) {          // the pieces of that link stand out
     ctx.save();
-    ctx.lineWidth = Math.max(1.5, g.z * 0.8);
-    ctx.setLineDash([g.z * 3, g.z * 3]);
+    ctx.lineWidth = 2;
     for (const [R, C, t] of ids) {
-      if (t[0] !== "P" && t[0] !== "D") continue;
-      for (const [R2, C2, t2] of ids) {
-        if ("GgE".indexOf(t2[0]) < 0 || t2[1] !== t[1]) continue;
-        const [x1, y1, w, h] = cellRect(R, C), [x2, y2] = cellRect(R2, C2);
-        ctx.strokeStyle = ID_COLORS[parseInt(t[1], 16)];
-        ctx.beginPath();
-        ctx.moveTo(x1 + w / 2, y1 + h * 0.85);
-        ctx.lineTo(x2 + w / 2, y2 + h / 2);
-        ctx.stroke();
-      }
+      if (!(isGate(t) || isPlate(t)) || idOf(t) !== focus) continue;
+      const [x, y, w, h] = cellRect(R, C);
+      ctx.strokeStyle = isPlate(t) ? LINK[t[0]] : "#ffd36b";
+      ctx.strokeRect(x + 3, y + 3, w - 6, h - 6);
     }
     ctx.restore();
+  }
+  // linking new plates: every gate stands out, a line follows the mouse
+  if (S.linking) {
+    ctx.save();
+    ctx.strokeStyle = "#ffd36b"; ctx.lineWidth = 3; ctx.setLineDash([6, 4]);
+    for (const [R, C, t] of ids) {
+      if (!isGate(t)) continue;
+      const [x, y, w, h] = cellRect(R, C);
+      ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
+    }
+    ctx.restore();
+    if (S.hover && !S.hover.ghost) {
+      const onGate = isGate(tile(S.hover.R, S.hover.C));
+      for (const [R, C] of S.linking.cells) {
+        const k = tile(R, C);
+        if (isPlate(k)) drawLink(ctx, g, R, C, S.hover.R, S.hover.C, onGate ? LINK[k[0]] : "rgba(255,255,255,.7)", onGate);
+      }
+    }
   }
   // route
   if (S.show.route && S.val && S.val.items) {
@@ -420,19 +627,38 @@ function draw() {
       ctx.restore();
     }
   }
-  // id badges
+  // badges: gate number in its colour (a clock = shuts again by itself),
+  // plates with an arrow (up = opens, down = shuts) in their gate's colour
   if (S.show.ids) {
     const fs = Math.max(10, 4.5 * g.z);
     ctx.font = `bold ${fs}px ui-monospace, monospace`;
     ctx.textBaseline = "top"; ctx.textAlign = "left";
     for (const [R, C, t] of ids) {
       const [x, y] = cellRect(R, C);
-      const label = (t[0] === "g" ? "g" : t[0]) + t[1];
-      const tw = ctx.measureText(label).width + 6;
+      const by = y + g.TH * 0.28;
+      const glyph = t[0] === "C" ? null : isPlate(t) ? (t[0] === "P" ? "up" : "down")
+        : t[0] !== "E" && !stayOpen(idOf(t)) ? "clock" : null;
+      const label = t[0] === "C" ? "C" + t[1] : t[1];
+      const gw = glyph ? fs : 0;
+      const tw = ctx.measureText(label).width + 6 + gw;
+      const col = t[0] === "C" ? "#fff" : ID_COLORS[idOf(t)];
       ctx.fillStyle = "rgba(0,0,0,.72)";
-      ctx.fillRect(x + 1, y + g.TH * 0.28, tw, fs + 4);
-      ctx.fillStyle = t[0] === "C" ? "#fff" : ID_COLORS[parseInt(t[1], 16)];
-      ctx.fillText(label, x + 4, y + g.TH * 0.28 + 2);
+      ctx.fillRect(x + 1, by, tw, fs + 4);
+      ctx.fillStyle = col; ctx.strokeStyle = col;
+      const cx = x + 3 + fs / 2, cy = by + 2 + fs / 2, r = fs * 0.38;
+      if (glyph === "up" || glyph === "down") {
+        const d = glyph === "up" ? -1 : 1;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy + d * r); ctx.lineTo(cx - r, cy - d * r); ctx.lineTo(cx + r, cy - d * r);
+        ctx.closePath(); ctx.fill();
+      } else if (glyph === "clock") {
+        ctx.lineWidth = Math.max(1.2, fs / 9);
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, 2 * Math.PI);
+        ctx.moveTo(cx, cy); ctx.lineTo(cx, cy - r * 0.7);
+        ctx.moveTo(cx, cy); ctx.lineTo(cx + r * 0.55, cy);
+        ctx.stroke();
+      }
+      ctx.fillText(label, x + 4 + gw, by + 2);
     }
   }
   // problem cells
@@ -500,6 +726,16 @@ function bindMap() {
     hideMenu();
     if (!h) return;
     cv.focus({ preventScroll: true });
+    // linking new plates: a click on a gate links them; anything else carries on as usual
+    if (S.linking) {
+      if (!h.ghost && isGate(tile(h.R, h.C)) && !(e.ctrlKey || e.metaKey || e.altKey)) {
+        S.cursor = { R: h.R, C: h.C };
+        linkTo(h.R, h.C);
+        e.preventDefault();
+        return;
+      }
+      stopLinking();
+    }
     if (h.ghost) {
       if (nextToRoom(h.gx, h.gy) || roomNumbers().size === 0) addRoom(h.gx, h.gy);
       return;
@@ -573,7 +809,8 @@ function bindMap() {
       draw();
     } else if (e.key === " " || e.key === "Enter") {
       e.preventDefault();
-      if (tile(c.R, c.C) === "--") addRoom(Math.floor(c.C / 10), Math.floor(c.R / 3));
+      if (S.linking && isGate(tile(c.R, c.C))) linkTo(c.R, c.C);
+      else if (tile(c.R, c.C) === "--") addRoom(Math.floor(c.C / 10), Math.floor(c.R / 3));
       else if (S.tool.kind === "pointer") flash(tr("msg.pickPiece"));
       else edit(() => applyTool(c.R, c.C));
     } else if (e.key === "Delete" || e.key === "Backspace") {
@@ -613,8 +850,14 @@ function describe(tok) {
   if (!tok || tok === "--") return "";
   const t = S.info.tiles.find(x => x[0] === tok[0]);
   let s = t ? tileName(t) : tok;
-  if ("GgPDE".indexOf(tok[0]) >= 0) s += " · id " + tok[1];
-  else if (tok[0] === "C") s += " · " + tr("phase") + " " + tok[1];
+  const roomOf = ([R, C]) => roomNumbers().get(Math.floor(C / 10) + "," + Math.floor(R / 3));
+  if (isGate(tok)) {
+    if (tok[0] !== "E") s += " · " + tr(stayOpen(idOf(tok)) ? "hover.stays" : "hover.timed");
+    s += " · " + tr("hover.plates", plateCells(idOf(tok)).length);
+  } else if (isPlate(tok)) {
+    const gs = gateCells(idOf(tok));
+    s += gs.length ? " → " + tr(tile(...gs[0])[0] === "E" ? "hover.toExit" : "hover.toGate", roomOf(gs[0])) : " → " + tr("hover.noGate");
+  } else if (tok[0] === "C") s += " · " + tr("phase") + " " + tok[1];
   else if (tok[1] !== "." && POTIONS.indexOf(tok[0]) < 0) {
     const m = S.info.mods.find(x => x[0] === tok[1]);
     if (m) s += " + " + tileName(m);
@@ -644,7 +887,7 @@ function openMenu(x, y, h) {
   if (h.ghost) {
     item(tr("menu.addRoom"), () => addRoom(h.gx, h.gy), !nextToRoom(h.gx, h.gy));
     item(tr("menu.addRoomFloors"), () => addRoom(h.gx, h.gy, newRoomTiles("floors")), !nextToRoom(h.gx, h.gy));
-    item(tr("menu.pasteRoom"), () => addRoom(h.gx, h.gy, S.clip), !S.clip || !nextToRoom(h.gx, h.gy));
+    item(tr("menu.pasteRoom"), () => addRoom(h.gx, h.gy, withFreshGates(S.clip, h.gx, h.gy)), !S.clip || !nextToRoom(h.gx, h.gy));
   } else {
     const t = tile(h.R, h.C);
     const floor = t && ".#".indexOf(t[0]) < 0;
@@ -652,6 +895,11 @@ function openMenu(x, y, h) {
     item(tr("menu.testLeft"), () => testLevel([h.R, h.C, 1]), !floor);
     item(tr("menu.snapshot"), () => snapshotAt(h), !floor);
     item(tr("menu.pick"), () => pick(h.R, h.C));
+    if (isPlate(t)) item(tr("menu.linkPlate"), () => startLinking([[h.R, h.C]]));
+    if (t && (t[0] === "G" || t[0] === "g")) {
+      const open = stayOpen(idOf(t));
+      item(tr(open ? "menu.makeTimed" : "menu.makeOpen"), () => setGatePerm(h.R, h.C, !open));
+    }
     // erase what is on this tile: each part on its own (pillar, its torch)
     let erasable = 0;
     for (const [kind, code] of tileParts(t)) {
@@ -664,7 +912,7 @@ function openMenu(x, y, h) {
     if (!erasable) item(tr("menu.eraseNone"), null, true);
     // (a copied room leaves the prince's start behind: there is only one)
     item(tr("menu.copyRoom"), () => { S.clip = roomTiles(h.gx, h.gy).map(r => r.map(t => "@a".indexOf(t[1]) >= 0 ? plain(t[0]) : t)); toast(tr("msg.copied")); });
-    item(tr("menu.pasteOver"), () => edit(() => putRoom(h.gx, h.gy, S.clip)), !S.clip);
+    item(tr("menu.pasteOver"), () => edit(() => putRoom(h.gx, h.gy, withFreshGates(S.clip, h.gx, h.gy))), !S.clip);
     item(tr("menu.deleteRoom"), () => { if (confirm(tr("confirm.deleteRoom"))) deleteRoom(h.gx, h.gy); });
   }
   m.hidden = false;
@@ -745,6 +993,7 @@ function drawIcons() {
   updateMapCursor();
 }
 function selectTool(kind, code) {
+  stopLinking();
   S.tool = { kind, code };
   for (const b of $$(".pbtn")) {
     const on = b.dataset.kind === kind && b.dataset.code === code;
@@ -760,7 +1009,7 @@ function selectTool(kind, code) {
   }
   const t = (kind === "type" ? S.info.tiles : S.info.mods).find(x => x[0] === code);
   $("#toolName").textContent = t ? tileName(t) : "";
-  $("#toolNote").textContent = t ? (S.lang === "pt" ? (TIPS_PT[kind + code] || t[4]) : t[4]) : "";
+  $("#toolNote").textContent = t ? ((S.lang === "pt" ? TIPS_PT : TIPS_EN)[kind + code] || t[4]) : "";
 }
 
 // the mouse pointer over the map carries the chosen piece (its palette icon)
@@ -796,37 +1045,39 @@ function setMapCursor(h) {
   if (!cv || !S.model) return;
   let want = "default";
   if (h && h.ghost) want = nextToRoom(h.gx, h.gy) || roomNumbers().size === 0 ? "pointer" : "default";
+  else if (h && S.linking && isGate(tile(h.R, h.C))) want = "pointer";
   else if (h) want = S.toolCursor || "default";
   if (cv.style.cursor !== want) cv.style.cursor = want;
 }
+// under the palette: for gates, whether they shut again by themselves; for
+// the blade, its phase (plates and doors need nothing: their numbers are the editor's)
 function updateIdPicker() {
   const box = $("#idpick");
   const c = S.tool.kind === "type" ? S.tool.code : "";
-  if (!c || IDTYPES.indexOf(c) < 0) { box.hidden = true; return; }
-  box.hidden = false;
-  const isGate = "GgE".indexOf(c) >= 0, isPlate = "PD".indexOf(c) >= 0;
-  $("#idLabel").textContent = c === "C" ? tr("id.phase") : isPlate ? tr("id.plate") : tr("id.gate");
   const wrap = $("#idbtns");
   wrap.innerHTML = "";
-  const cur = c === "C" ? S.phase : isPlate ? S.plateId : S.gateId;
-  const used = usedIds("GgE");
-  const mk = (label, val) => {
+  const mk = (label, on, tip, fn) => {
     const b = document.createElement("button");
     b.textContent = label;
-    b.className = "idbtn" + (val === cur ? " on" : "");
-    if (typeof val === "number" && c !== "C") {
-      b.style.borderColor = ID_COLORS[val];
-      if (used.has(val)) b.classList.add("used");
-      b.title = used.has(val) ? tr("id.used") : tr("id.free");
-    }
-    b.addEventListener("click", () => {
-      if (c === "C") S.phase = val; else if (isPlate) S.plateId = val; else S.gateId = val;
-      updateIdPicker();
-    });
+    b.className = "idbtn" + (on ? " on" : "");
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+    if (tip) b.title = tip;
+    b.addEventListener("click", () => { fn(); updateIdPicker(); });
     wrap.appendChild(b);
   };
-  if (isGate) mk(tr("id.auto"), "auto");
-  for (let i = 0; i < 16; i++) mk(i.toString(16).toUpperCase(), i);
+  if (c === "G" || c === "g") {
+    box.hidden = false;
+    wrap.className = "choice";
+    $("#idLabel").textContent = tr("gate.after");
+    mk(tr("gate.timed"), !S.gatePerm, tr("gate.timedTip"), () => { S.gatePerm = false; });
+    mk(tr("gate.open"), S.gatePerm, tr("gate.openTip"), () => { S.gatePerm = true; });
+    return;
+  }
+  if (c !== "C") { box.hidden = true; return; }
+  box.hidden = false;
+  wrap.className = "";
+  $("#idLabel").textContent = tr("id.phase");
+  for (let i = 0; i < 16; i++) mk(hex(i), i === S.phase, "", () => { S.phase = i; });
 }
 
 // ---------------------------------------------------------------- level panel
@@ -982,6 +1233,9 @@ function setModel(m, id, official) {
   sc.scrollLeft = Math.max(0, (x0 - 48) * k);
   sc.scrollTop = Math.max(0, (y0 - 48) * k);
   scheduleValidate();
+  S.lastGate = null;
+  stopLinking();
+  fixSharedGateNumbers();
 }
 async function save(asNew) {
   if (!S.model) return;
@@ -1279,8 +1533,8 @@ async function main() {
     else if (e.key === "-") setZoom(S.zoom - 1);
     else if (e.key === "Escape") {
       if (document.querySelector("dialog[open]")) return;
-      const cancelled = !$("#ctxmenu").hidden || S.rectFrom;
-      hideMenu(); S.rectFrom = null;
+      const cancelled = !$("#ctxmenu").hidden || S.rectFrom || S.linking;
+      hideMenu(); S.rectFrom = null; stopLinking();
       if (!cancelled) selectTool("pointer", "");
       draw();
     }

@@ -34,7 +34,7 @@ C_DOOR_POST  EQU 46
 C_FLAME      EQU 47
 C_TBASE      EQU 48
 C_HP_FULL    EQU 49
-C_HP_EMPTY   EQU 50
+C_BONES      EQU 50
 C_ARCH_L     EQU 51
 C_ARCH_R     EQU 52
 TH_FIRST    EQU 53
@@ -84,7 +84,7 @@ BG_CARDS:
         DECLE   $1000, $3818, $383C, $3810   ; FLAME
         DECLE   $3C3C, $1818, $1818, $0010   ; TBASE
         DECLE   $3810, $FE7C, $0000, $0000   ; HP_FULL
-        DECLE   $2810, $FE44, $0000, $0000   ; HP_EMPTY
+        DECLE   $0000, $0E00, $951F, $AA5F   ; BONES
         DECLE   $0701, $2018, $4040, $8080   ; ARCH_L
         DECLE   $E080, $0418, $0202, $0101   ; ARCH_R
 

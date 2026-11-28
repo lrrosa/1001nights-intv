@@ -60,6 +60,7 @@ T_SWORD     EQU     10
 T_SLICER    EQU     11
 T_EXIT      EQU     12
 T_DEBRIS    EQU     13
+T_BONES     EQU     14      ; floor with a skeleton's bones on it
 
 ; decorations (high nibble of floor/empty tiles)
 D_NONE      EQU     0

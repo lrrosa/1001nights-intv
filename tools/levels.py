@@ -22,12 +22,14 @@ separated by a blank line.  A room made only of '-' is "no room".
 
 Type characters
     .  empty          _  floor          #  wall          |  pillar
-    ~  loose floor    ^  spikes         r  debris        s  sword
+    ~  loose floor    ^  spikes         r  debris        k  bones
+    s  sword
     G  gate (closed)  g  gate (open)    P  raise plate   D  drop plate
     E  exit door      C  slicer
     h  heal potion    L  life potion    x  poison        f  feather potion
 Modifier characters
     .  none   t torch   b wall patch (dungeon)   w window (palace, tower)
+       (on bones only a torch: they would cover a patch or window)
     @  player start, facing right       a  player start, facing left
     >  guard facing right   <  guard facing left
     }  strong guard right   {  strong guard left
@@ -40,12 +42,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 T_EMPTY, T_FLOOR, T_WALL, T_PILLAR, T_LOOSE, T_SPIKES, T_GATE, T_PLATE, \
-    T_DROP, T_POTION, T_SWORD, T_SLICER, T_EXIT, T_DEBRIS = range(14)
+    T_DROP, T_POTION, T_SWORD, T_SLICER, T_EXIT, T_DEBRIS, T_BONES = range(15)
 
 TYPE = {'.': T_EMPTY, '_': T_FLOOR, '#': T_WALL, '|': T_PILLAR, '~': T_LOOSE,
         '^': T_SPIKES, 'G': T_GATE, 'g': T_GATE, 'P': T_PLATE, 'D': T_DROP,
         'h': T_POTION, 'L': T_POTION, 'x': T_POTION, 'f': T_POTION,
-        's': T_SWORD, 'C': T_SLICER, 'E': T_EXIT, 'r': T_DEBRIS}
+        's': T_SWORD, 'C': T_SLICER, 'E': T_EXIT, 'r': T_DEBRIS, 'k': T_BONES}
 POTION = {'h': 0, 'L': 1, 'x': 2, 'f': 3}
 DECO = {'.': 0, 't': 1, 'b': 2, 'w': 3}
 THEMES = {'dungeon': 0, 'palace': 1, 'tower': 2}
@@ -239,6 +241,9 @@ def convert(path, num, text=None):
                         if (m == 'b' and theme == 2) or (m == 'w' and theme != 2):
                             raise LevelError("%s room %d r%d c%d: '%s' is not available in this theme "
                                              "(b = dungeon/palace only, w = tower only)" % (path, rn, r, c, m))
+                        if t == 'k' and m in 'bw':
+                            raise LevelError("%s room %d r%d c%d: the bones would cover the '%s' "
+                                             "(only a torch fits on bones)" % (path, rn, r, c, m))
                     elif m in '@a':
                         if start:
                             raise LevelError("%s: two player starts" % path)
@@ -304,7 +309,7 @@ def convert(path, num, text=None):
                             continue
                         if t2 == T_LOOSE:
                             raise LevelError("%s: loose floor room %d tile %d lands on loose floor" % (path, ri + 1, idx))
-                        if t2 in (T_FLOOR, T_DEBRIS, T_PLATE, T_DROP):
+                        if t2 in (T_FLOOR, T_DEBRIS, T_BONES, T_PLATE, T_DROP):
                             land = (rn << 8) | (r * 10 + c)
                         break
                 objs.append((((ri + 1) << 8) | idx, land))

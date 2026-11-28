@@ -97,6 +97,8 @@ footer {
 }
 .pbtn.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, var(--panel-2)); box-shadow: 0 0 0 1px var(--accent) inset; }
 #idbtns { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+#idbtns.choice { grid-template-columns: 1fr 1fr; }
+#idbtns.choice .idbtn { font-family: inherit; font-weight: 600; padding: 6px 4px; }
 .idbtn { padding: 4px 0; font-family: ui-monospace, monospace; font-weight: 700; border-width: 2px; }
 .idbtn.used { text-decoration: underline; }
 .idbtn.on { background: var(--accent); color: var(--accent-ink); }
@@ -104,7 +106,11 @@ footer {
 .toolinfo p { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
 
 /* ---- map */
-#mapWrap { display: grid; grid-template-rows: auto 1fr; min-width: 0; min-height: 0; }
+#mapWrap { display: grid; grid-template-rows: auto 1fr; min-width: 0; min-height: 0; position: relative; }
+#linkbar { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); z-index: 5; max-width: calc(100% - 32px);
+  background: #ffd36b; color: #1b1720; font-weight: 600; padding: 8px 14px; border-radius: 8px;
+  box-shadow: 0 4px 14px rgba(0,0,0,.45); pointer-events: none; }
+#linkbar[hidden] { display: none; }
 .maptools {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 10px;
   border-bottom: 1px solid var(--line); background: var(--panel);

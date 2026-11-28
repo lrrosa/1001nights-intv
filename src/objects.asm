@@ -663,6 +663,8 @@ SLAB_TICK: PROC
         BEQ     @@deb
         CMPI    #T_DEBRIS, R0
         BEQ     @@deb
+        CMPI    #T_BONES, R0
+        BEQ     @@deb
         CMPI    #T_PLATE, R0
         BEQ     @@deb
         CMPI    #T_DROP, R0

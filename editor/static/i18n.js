@@ -18,11 +18,26 @@ const I18N = {
     "show.grid": "Grade", "show.ids": "Ids", "show.links": "Ligações", "show.reach": "Alcance", "show.route": "Rota",
     "show.reachTip": "Marca os lugares onde o príncipe consegue ficar de pé",
     "show.routeTip": "Mostra o caminho mais curto até a saída",
-    "show.linksTip": "Liga cada placa ao portão que ela abre",
+    "show.linksTip": "Mostra a ligação de cada placa com o seu portão (passe o mouse numa placa ou portão para destacar)",
     "group.terrain": "Terreno", "group.traps": "Armadilhas", "group.gates": "Portões e placas",
     "group.items": "Itens", "group.deco": "Decoração", "group.actor": "Personagens",
-    "id.gate": "Id do portão", "id.plate": "Abre/fecha o portão", "id.phase": "Fase da lâmina",
-    "id.auto": "auto", "id.used": "id já usado por um portão", "id.free": "id livre",
+    "id.phase": "Fase da lâmina",
+    "gate.after": "Depois que uma placa o abre", "gate.timed": "Fecha sozinho", "gate.open": "Fica aberto",
+    "gate.timedTip": "Fica aberto alguns segundos e fecha de novo (no arquivo: portões 0–7)",
+    "gate.openTip": "Fica aberto depois de erguido (no arquivo: portões 8–F)",
+    "link.open": "Clique no portão que esta placa abre · Esc: fica a ligação mostrada",
+    "link.shut": "Clique no portão que esta placa fecha · Esc: fica a ligação mostrada",
+    "hover.timed": "fecha sozinho", "hover.stays": "fica aberto", "hover.plates": "placas: %1",
+    "hover.toGate": "portão da sala %1", "hover.toExit": "porta de saída da sala %1", "hover.noGate": "nenhum portão",
+    "menu.linkPlate": "Escolher o portão desta placa…",
+    "menu.makeOpen": "Mudar o portão para: fica aberto", "menu.makeTimed": "Mudar o portão para: fecha sozinho",
+    "msg.linked": "Placa ligada ao portão da sala %1.", "msg.linkedExit": "Placa ligada à porta de saída da sala %1.",
+    "msg.placeGate": "Ainda não há portão. Ponha um: a placa se liga a ele sozinha.",
+    "msg.adopted": "Placas sem portão ligadas a este portão: %1.",
+    "msg.noTimedGate": "Já há 8 portões que fecham sozinhos, o máximo do jogo.",
+    "msg.noOpenGate": "Não cabe mais um portão que fica aberto (8 no máximo, contando as portas de saída).",
+    "msg.tooManyGates": "A fase já tem 16 portões e portas, o máximo do jogo.",
+    "msg.sharedGates": "Havia portões com o mesmo número, o que o jogo não aceita; %1 ganharam um número novo. Confira as placas deles (botão direito na placa → Escolher o portão).",
     "tab.level": "Fase", "tab.check": "Verificação", "tab.campaign": "Campanha",
     "f.name": "Nome (até 20 letras)", "f.theme": "Tema", "f.guard": "Habilidade dos guardas",
     "f.sword": "O príncipe começa com a espada", "f.sorc": "O guarda forte é o feiticeiro (chefe final)",
@@ -51,6 +66,7 @@ const I18N = {
     "msg.noModHere": "Esta peça não aceita decoração nem personagem.",
     "msg.actorFloor": "Personagens precisam de um piso (não vazio, não parede).",
     "msg.decoCovered": "Parede e pilar cobrem a decoração: o jogo não a desenha ali.",
+    "msg.decoBones": "Os ossos cobririam essa decoração; ao lado deles só cabe uma tocha.",
     "msg.patchTheme": "Tijolos à mostra não existem no tema Torre.",
     "msg.windowTheme": "Janelas só existem no tema Torre.",
     "msg.tooManyRooms": "No máximo %1 salas por fase.", "msg.lastRoom": "A fase precisa de pelo menos uma sala.",
@@ -108,7 +124,7 @@ const I18N = {
 <li><b>Shift + arrastar</b>: preenche um retângulo. <b>Ctrl + clique</b> (qualquer um dos dois Ctrl, ou o botão do meio): copia a peça do mapa; de novo na mesma casa, copia a decoração ou o personagem que está nela.</li>
 <li><b>Decoração e personagens</b> ficam por cima da peça (uma tocha num piso, um guarda num piso…).</li>
 <li>Clique num <b>“+”</b> ao lado de uma sala para criar uma sala nova, vazia (com o botão direito no “+” dá para criar uma já com piso). <b>Botão direito</b> numa sala: apagar a peça (ou só a decoração ou o personagem dela), copiar, colar, apagar a sala, testar dali.</li>
-<li>Portões, placas e saída têm um <b>id</b> (0–F): a placa abre o portão com o mesmo id. Ids 8–F ficam abertos para sempre.</li>
+<li><b>Portões e placas:</b> ponha o portão e escolha embaixo da paleta se ele <b>fecha sozinho</b> ou <b>fica aberto</b> depois que uma placa o abre. Depois ponha a placa e clique no portão que ela abre (ou fecha). Passe o mouse numa placa ou num portão para ver a ligação; botão direito na placa troca o portão. Os números dos portões o editor escolhe sozinho.</li>
 <li>Teclado: clique no mapa e use as <b>setas</b>; <b>Espaço</b> pinta, <b>Delete</b> apaga (de novo: a decoração que sobrou), <b>I</b> copia a peça, <b>Shift+F10</b> abre o menu.</li>
 <li><b>Ctrl+Z / Ctrl+Y</b> desfazer/refazer · <b>Ctrl+S</b> salvar · <b>+ / −</b> ou <b>Ctrl+roda</b> zoom · <b>F5</b> testar.</li>
 </ul>
@@ -139,11 +155,26 @@ const I18N = {
     "show.grid": "Grid", "show.ids": "Ids", "show.links": "Links", "show.reach": "Reach", "show.route": "Route",
     "show.reachTip": "Marks the places where the prince can stand",
     "show.routeTip": "Shows the shortest way to the exit",
-    "show.linksTip": "Connects each plate to the gate it works",
+    "show.linksTip": "Shows which gate each plate works (point at a plate or gate to highlight it)",
     "group.terrain": "Terrain", "group.traps": "Traps", "group.gates": "Gates and plates",
     "group.items": "Items", "group.deco": "Decoration", "group.actor": "Characters",
-    "id.gate": "Gate id", "id.plate": "Opens/shuts gate", "id.phase": "Blade phase",
-    "id.auto": "auto", "id.used": "id used by a gate", "id.free": "free id",
+    "id.phase": "Blade phase",
+    "gate.after": "Once a plate opens it", "gate.timed": "Shuts by itself", "gate.open": "Stays open",
+    "gate.timedTip": "Stays open a few seconds, then shuts again (in the file: gates 0–7)",
+    "gate.openTip": "Stays open once raised (in the file: gates 8–F)",
+    "link.open": "Click the gate this plate opens · Esc: keep the link shown",
+    "link.shut": "Click the gate this plate shuts · Esc: keep the link shown",
+    "hover.timed": "shuts by itself", "hover.stays": "stays open", "hover.plates": "plates: %1",
+    "hover.toGate": "gate in room %1", "hover.toExit": "exit door in room %1", "hover.noGate": "no gate",
+    "menu.linkPlate": "Choose this plate's gate…",
+    "menu.makeOpen": "Make the gate stay open", "menu.makeTimed": "Make the gate shut by itself",
+    "msg.linked": "Plate linked to the gate in room %1.", "msg.linkedExit": "Plate linked to the exit door in room %1.",
+    "msg.placeGate": "There is no gate yet. Put one down: the plate links to it by itself.",
+    "msg.adopted": "Plates with no gate now work this one: %1.",
+    "msg.noTimedGate": "There are already 8 gates that shut by themselves, the game's limit.",
+    "msg.noOpenGate": "No room for another gate that stays open (8 at most, exit doors included).",
+    "msg.tooManyGates": "The level already has 16 gates and doors, the game's limit.",
+    "msg.sharedGates": "Some gates shared a number, which the game does not accept; %1 got a new one. Check their plates (right-click a plate → Choose this plate's gate).",
     "tab.level": "Level", "tab.check": "Check", "tab.campaign": "Campaign",
     "f.name": "Name (up to 20 letters)", "f.theme": "Theme", "f.guard": "Guard skill",
     "f.sword": "The prince starts with his sword", "f.sorc": "The strong guard is the sorcerer (final boss)",
@@ -172,6 +203,7 @@ const I18N = {
     "msg.noModHere": "This piece takes no decoration or character.",
     "msg.actorFloor": "Characters need a floor (not empty, not a wall).",
     "msg.decoCovered": "Walls and pillars cover decorations: the game does not draw them there.",
+    "msg.decoBones": "The bones would cover that decoration; only a torch fits beside them.",
     "msg.patchTheme": "Wall patches do not exist in the Tower theme.",
     "msg.windowTheme": "Windows exist only in the Tower theme.",
     "msg.tooManyRooms": "At most %1 rooms per level.", "msg.lastRoom": "A level needs at least one room.",
@@ -229,7 +261,7 @@ const I18N = {
 <li><b>Shift + drag</b>: fill a rectangle. <b>Ctrl + click</b> (either Ctrl key, or the middle button): pick the piece from the map; again on the same tile, pick the decoration or character on it.</li>
 <li><b>Decorations and characters</b> sit on top of a piece (a torch on a floor, a guard on a floor…).</li>
 <li>Click a <b>“+”</b> next to a room to make a new, empty room (right-click the “+” for one with floors already in). <b>Right-click</b> a room: erase the piece (or just its decoration or character), copy, paste, delete the room, test from there.</li>
-<li>Gates, plates and the exit have an <b>id</b> (0–F): a plate works the gate with the same id. Ids 8–F stay open for good.</li>
+<li><b>Gates and plates:</b> put the gate down and choose under the palette whether it <b>shuts by itself</b> or <b>stays open</b> once a plate opens it. Then put the plate down and click the gate it opens (or shuts). Point at a plate or gate to see its link; right-click a plate to change its gate. The editor picks the gate numbers itself.</li>
 <li>Keyboard: click the map and use the <b>arrows</b>; <b>Space</b> paints, <b>Delete</b> erases (again: the decoration left behind), <b>I</b> picks, <b>Shift+F10</b> opens the menu.</li>
 <li><b>Ctrl+Z / Ctrl+Y</b> undo/redo · <b>Ctrl+S</b> save · <b>+ / −</b> or <b>Ctrl+wheel</b> zoom · <b>F5</b> test.</li>
 </ul>
@@ -250,11 +282,13 @@ const I18N = {
 const TIPS_PT = {
   "type.": "Nada onde pisar: o príncipe cai.", "type_": "Piso comum.", "type#": "Bloco sólido; bloqueia passagem e queda.",
   "type|": "Piso com pilar; o príncipe passa na frente/atrás.", "type~": "Cai quando alguém pisa nele.",
-  "typer": "Piso com entulho.", "type^": "Matam quem cai em cima; passos cuidadosos (segure A) passam.",
+  "typer": "Piso com entulho.", "typek": "Piso com ossos de um esqueleto. Como decoração, só cabe a tocha.", "type^": "Matam quem cai em cima; passos cuidadosos (segure A) passam.",
   "typeC": "Precisa de uma parede em cima. O id é a fase (0–F) do movimento.",
-  "typeG": "Id 0–F. Ids 8–F ficam abertos depois de erguidos.", "typeg": "Começa aberto. Id 0–F.",
-  "typeP": "Abre o portão/saída com o mesmo id.", "typeD": "Fecha o portão com o mesmo id.",
-  "typeE": "Uma placa que abre com o mesmo id abre a porta.",
+  "typeG": "Uma placa o abre. Escolha abaixo se ele fecha sozinho depois ou fica aberto.",
+  "typeg": "Começa aberto; uma placa que fecha o fecha. Escolha abaixo o que faz depois de reaberto.",
+  "typeP": "Depois de pôr, clique no portão (ou porta de saída) que ela abre.",
+  "typeD": "Depois de pôr, clique no portão que ela fecha.",
+  "typeE": "Fica aberta depois que uma placa ligada a ela a abre.",
   "typeh": "Recupera um ponto de vida.", "typeL": "Um ponto de vida a mais, para sempre.",
   "typex": "Tira um ponto de vida.", "typef": "Quedas lentas e seguras por um tempo.",
   "types": "O príncipe pega a espada (como na fase 1).",
@@ -262,6 +296,14 @@ const TIPS_PT = {
   "mod@": "Exatamente um por fase.", "moda": "Exatamente um por fase.",
   "mod>": "No máximo um guarda por sala.", "mod<": "No máximo um guarda por sala.",
   "mod}": "+2 pontos de vida.", "mod{": "+2 pontos de vida.",
+};
+// English ones the editor words differently from the server's (which speak of the file's numbers)
+const TIPS_EN = {
+  "typeG": "A plate opens it. Choose below whether it shuts again by itself or stays open.",
+  "typeg": "Starts open; a drop plate shuts it. Choose below what it does once raised again.",
+  "typeP": "After putting it down, click the gate (or exit door) it opens.",
+  "typeD": "After putting it down, click the gate it shuts.",
+  "typeE": "Stays open once a plate linked to it opens it.",
 };
 
 function tr(key, ...args) {

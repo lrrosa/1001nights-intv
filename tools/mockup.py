@@ -24,7 +24,7 @@ THEMES = {
     "palace":  dict(bg=1, wall=7, floor=6, side=13, pillar=7, pback=13, back=13, gate=8),
 }
 
-BAND = set("_|~^GgPDhLxfsCEr")
+BAND = set("_|~^GgPDhLxfsCErk")
 
 
 def render_room(room, theme="dungeon", status=None):
@@ -80,6 +80,8 @@ def render_room(room, theme="dungeon", status=None):
                 put(R + 2, C, "POTION_B", 15)
             elif t == 's':
                 put(R + 2, C, "SWORD_L", 7); put(R + 2, C + 1, "SWORD_R", 7)
+            elif t == 'k':
+                put(R + 2, C + 1, "BONES", 8)
             elif t == 'C':
                 put(R, C + 1, "SLC_TO", 7); put(R + 2, C + 1, "SLC_BO", 7)
             elif t == 'E':
@@ -109,7 +111,7 @@ def render_room(room, theme="dungeon", status=None):
     if status:
         hp, maxhp, text = status
         for i in range(maxhp):
-            grid[0][i] = ("HP_FULL" if i < hp else "HP_EMPTY", 2)
+            grid[0][i] = ("HP_FULL", 2 if i < hp else 0)   # lost: black
         col = 20 - len(text)
         for i, ch in enumerate(text):
             grid[0][col + i] = ("@" + ch, 7)

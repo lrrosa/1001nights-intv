@@ -23,7 +23,7 @@ import levels as LV
 T = LV
 BAND = {T.T_EMPTY: 0, T.T_FLOOR: 1, T.T_WALL: 0, T.T_PILLAR: 1, T.T_LOOSE: 1,
         T.T_SPIKES: 1, T.T_GATE: 1, T.T_PLATE: 1, T.T_DROP: 1, T.T_POTION: 1,
-        T.T_SWORD: 1, T.T_SLICER: 1, T.T_EXIT: 1, T.T_DEBRIS: 1}
+        T.T_SWORD: 1, T.T_SLICER: 1, T.T_EXIT: 1, T.T_DEBRIS: 1, T.T_BONES: 1}
 VOID = -1
 # A raised gate (0-7) stays passable for about TIMED ticks after its plate:
 # 6 to rise past half-way + GATE_WAIT (40) + 12 steps down at one every

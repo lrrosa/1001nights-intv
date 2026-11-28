@@ -515,11 +515,11 @@ STATUS_FULL: PROC
 @@pl:   CMP     PL8 + O_MAXHP, R2
         BGE     @@gd
         MVII    #C_HP_FULL, R0
+        MVII    #CRED, R1
         CMP     PL8 + O_HP, R2
         BLT     @@pf
-        MVII    #C_HP_EMPTY, R0
-@@pf:   MVII    #CRED, R1
-        PSHR    R2
+        MVII    #CBLACK, R1         ; lost: black (gone on a black screen)
+@@pf:   PSHR    R2
         CALL    MKCARD
         PULR    R2
         MVO@    R0, R4
@@ -540,11 +540,11 @@ STATUS_FULL: PROC
 @@gl:   CMP     GU8 + O_MAXHP, R2
         BGE     @@x
         MVII    #C_HP_FULL, R0
+        MVI     TMP8+7, R1
         CMP     GU8 + O_HP, R2
         BLT     @@gf
-        MVII    #C_HP_EMPTY, R0
-@@gf:   MVI     TMP8+7, R1
-        PSHR    R2
+        MVII    #CBLACK, R1         ; lost: black
+@@gf:   PSHR    R2
         CALL    MKCARD
         PULR    R2
         MVO@    R0, R4
