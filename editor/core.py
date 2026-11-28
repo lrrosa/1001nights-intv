@@ -115,7 +115,7 @@ RULES AND LIMITS
   * gates 0-7 close again ~11 s after their plate is released (timed run);
     gates 8-F stay open once raised; a drop plate shuts its gate
   * moves: walk/run, standing jump over 1 gap, running jump over 2 gaps
-    (needs a run-up tile), climb up onto a ledge (the tile above must be
+    (from the prince's own tile: no run-up needed), climb up onto a ledge (the tile above must be
     empty), hang and drop, fall 1 row safely, 2 rows hurt, 3 rows hurt a
     lot, more kills
   * the checker reports: exit unreachable, soft-locks (places from where

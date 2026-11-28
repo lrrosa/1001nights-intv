@@ -54,6 +54,8 @@ def move_cost(how):
     """game ticks a move of check's kind takes (see World.moves)"""
     k = int(how[-1]) if how[-1].isdigit() else 0
     base = how.rstrip("0123456789")
+    if base in ("srunjump", "srunfall"):     # no run-up: the run starts here
+        return 5 + move_cost(how[1:])        # SEQ_RUNSTART
     if base == "walk":
         return 4                             # one tile at 4 px/tick
     if base == "jump":
@@ -194,13 +196,18 @@ class World:
                     # ... or into a hole (a way to skip a plate on the edge)
                     for m in self.fall(R, C + 2 * d, 'jumpfall'):
                         yield m
-                # running jump over two tiles (needs a run-up tile behind)
-                if self.over(R, C + 2 * d) and self.stand(R, C - d):
+                # running jump over two tiles.  It needs no run-up tile: a
+                # jump pressed while the run starts (A_RUNSTART) is already a
+                # running jump, so the prince's own tile is enough, even with
+                # a gap behind it (tested in jzIntv).  Without a run-up the
+                # start of the run costs time ('s' moves, see move_cost).
+                if self.over(R, C + 2 * d):
+                    s = '' if self.stand(R, C - d) else 's'
                     if self.stand(R, C + 3 * d):
                         if not self.spikes(R, C + 3 * d):
-                            yield R, C + 3 * d, 0, 'runjump'
+                            yield R, C + 3 * d, 0, s + 'runjump'
                     else:
-                        for m in self.fall(R, C + 3 * d, 'runfall'):
+                        for m in self.fall(R, C + 3 * d, s + 'runfall'):
                             yield m
             if self.open_(*n):
                 # off the edge (hanging first)
