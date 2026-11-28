@@ -50,11 +50,14 @@ def render_room(room, theme="dungeon", status=None):
                 put(R + 1, C, "BW_J", th["back"]); put(R + 2, C + 1, "BW_N", th["back"])
             if t in BAND and t != '|':
                 lt = T(r, c - 1)
-                left = "FLOOR_M" if (lt in BAND or lt == '#') else "FLOOR_LE"
+                # as room.asm: a raised plate has a seam only after a floor,
+                # and the floor right of a plate starts with its other seam
+                left = "PLATE_RS" if lt in "PD" else "FLOOR_M" if (lt in BAND or lt == '#') else "FLOOR_LE"
                 if t == '~':
                     put(R + 3, C, "LOOSE", th["floor"]); put(R + 3, C + 1, "LOOSE", th["floor"])
                 elif t == 'P' or t == 'D':
-                    put(R + 3, C, "PLATE_LS", th["floor"]); put(R + 3, C + 1, "PLATE_M", th["floor"])
+                    put(R + 3, C, "PLATE_LS" if lt in BAND else "FLOOR_LE", th["floor"])
+                    put(R + 3, C + 1, "PLATE_M", th["floor"])
                 elif t == 'r':
                     put(R + 3, C, "DEBRIS", th["floor"]); put(R + 3, C + 1, "DEBRIS", th["floor"])
                 else:

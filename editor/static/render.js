@@ -46,9 +46,15 @@ const Render = (() => {
         }
         if (BAND.has(t) && t !== "|") {
           const lt = T(r, c - 1);
-          const left = (BAND.has(lt) || lt === "#") ? "FLOOR_M" : "FLOOR_LE";
+          // as room.asm draws them: a raised plate starts with a seam only
+          // when there is floor on its left (else it starts the floor), and
+          // the floor right of a plate begins with the plate's other seam
+          const left = (lt === "P" || lt === "D") ? "PLATE_RS"
+            : (BAND.has(lt) || lt === "#") ? "FLOOR_M" : "FLOOR_LE";
           if (t === "~") { put(R + 3, C, "LOOSE", th.floor); put(R + 3, C + 1, "LOOSE", th.floor); }
-          else if (t === "P" || t === "D") { put(R + 3, C, "PLATE_LS", th.floor); put(R + 3, C + 1, "PLATE_M", th.floor); }
+          else if (t === "P" || t === "D") {
+            put(R + 3, C, BAND.has(lt) ? "PLATE_LS" : "FLOOR_LE", th.floor); put(R + 3, C + 1, "PLATE_M", th.floor);
+          }
           else if (t === "r") { put(R + 3, C, "DEBRIS", th.floor); put(R + 3, C + 1, "DEBRIS", th.floor); }
           else { put(R + 3, C, left, th.floor); put(R + 3, C + 1, "FLOOR_M", th.floor); }
         }
