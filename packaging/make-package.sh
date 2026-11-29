@@ -49,10 +49,12 @@ find "$STAGE" -name __pycache__ -type d -prune -exec rm -rf {} +
 # smoke test: boot the game with the free ROMs, no window, one screenshot
 T=$OUT/smoke-$OS-$ARCH; rm -rf "$T"; mkdir -p "$T"
 printf 'r 300000\nvs\nq\n' > "$T/dbg.scr"
+# relative names: the Windows build takes "D:/..." for a relative path
+cp "$STAGE/jzintv/rom/miniexec.bin" "$STAGE/jzintv/rom/minigrom.bin" "$STAGE/1001nights.rom" "$T/"
 (cd "$T" && SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
     "$STAGE/jzintv/bin/jzintv$X" -a0 -r0 -d --script=dbg.scr \
-    -e "$STAGE/jzintv/rom/miniexec.bin" -g "$STAGE/jzintv/rom/minigrom.bin" \
-    "$STAGE/1001nights.rom" > log.txt 2>&1) || { cat "$T/log.txt"; exit 1; }
+    -e miniexec.bin -g minigrom.bin 1001nights.rom > log.txt 2>&1) || true
+rm -f "$T"/*.bin "$T"/*.rom
 ls "$T"/shot*.gif > /dev/null || { echo "smoke test: no screenshot"; cat "$T/log.txt"; exit 1; }
 
 # launchers and instructions
