@@ -7,7 +7,6 @@ name: release
 on:
   push:
     tags: ['v*']
-    branches: [packaging]   # TEMP while setting the workflow up
   workflow_dispatch:
 
 permissions:
