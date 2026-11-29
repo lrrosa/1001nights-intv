@@ -158,6 +158,12 @@ def config():
             found = shutil.which(os.path.basename(cfg[k]))
             if found:
                 cfg[k] = found
+    # no Mattel EXEC/GROM: use jzIntv's free replacements (shipped in the
+    # release packages as jzintv/rom/miniexec.bin and minigrom.bin)
+    for k in ("exec", "grom"):
+        mini = os.path.join(parent, "jzintv", "rom", "mini%s.bin" % k)
+        if not os.path.exists(cfg[k]) and os.path.exists(mini):
+            cfg[k] = mini
     return cfg
 
 

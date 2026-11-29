@@ -1,0 +1,19 @@
+jzIntv in this package
+======================
+
+bin/jzintv, bin/as1600 and bin/bin2rom are jzIntv, the Intellivision
+emulator, and its assembler and ROM tool, by Joe Zbiciak. rom/miniexec.bin
+and rom/minigrom.bin are the free EXEC and GROM replacements from the jzIntv
+source (src/emscripten/). jzIntv is free software under the GNU General
+Public License, version 2 or (at your option) any later version; see
+COPYING.txt. There is NO WARRANTY.
+
+Corresponding source
+--------------------
+* jzIntv source:  https://github.com/moqucu/jzintv
+                  commit @COMMIT@
+                  The same source is attached to the 1001 Nights release
+                  @VERSION@ as jzintv-source-@COMMIT@.tar.gz.
+* Build script:   packaging/build-jzintv.sh in the 1001 Nights repository
+                  (https://github.com/lrrosa/1001nights-intv), run by
+                  .github/workflows/release.yml.

@@ -1,6 +1,11 @@
 @echo off
 rem 1001 Nights Adventure - level editor (opens in your web browser)
 cd /d "%~dp0"
+rem release packages bring their own Python (..\python)
+if not exist "..\python\python.exe" goto syspython
+"..\python\python.exe" editor\server.py %*
+goto done
+:syspython
 where python >nul 2>nul
 if errorlevel 1 goto trypy
 python editor\server.py %*

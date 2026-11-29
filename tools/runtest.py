@@ -12,6 +12,12 @@ ROOT = os.path.join(HERE, "..")
 BIN = os.path.join(ROOT, "..", "jzintv", "bin")
 BUILD = os.path.join(ROOT, "build")
 
+def sysrom(name):
+    """Mattel's exec.bin / grom.bin, else jzIntv's free miniexec / minigrom"""
+    p = os.path.join(ROOT, "..", name + ".bin")
+    mini = os.path.join(ROOT, "..", "jzintv", "rom", "mini%s.bin" % name)
+    return p if os.path.exists(p) or not os.path.exists(mini) else mini
+
 def syms():
     d = {}
     for line in open(os.path.join(BUILD, "nights.sym")):
@@ -29,10 +35,10 @@ def main():
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(work)
     open(os.path.join(work, "dbg.scr"), "w").write(txt + "\nq\n")
-    exe = os.path.join(BIN, "jzintv.exe")
+    exe = os.path.join(BIN, "jzintv" + (".exe" if os.name == "nt" else ""))
     rom = os.path.join(BUILD, "nights.bin")
     cmd = [exe, "-a0", "-r0", "-d", "--script=dbg.scr",
-           "-e", os.path.join(ROOT, "..", "exec.bin"), "-g", os.path.join(ROOT, "..", "grom.bin"), rom]
+           "-e", sysrom("exec"), "-g", sysrom("grom"), rom]
     # extra jzIntv options, e.g. JZ_EXTRA=--rand-mem (RAM filled with noise
     # at power-on, like real hardware: catches variables never initialised)
     cmd[1:1] = os.environ.get("JZ_EXTRA", "").split()

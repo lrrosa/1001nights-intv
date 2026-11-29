@@ -1,0 +1,103 @@
+1001 NIGHTS ADVENTURE
+=====================
+Um jogo de plataforma para o Mattel Intellivision, com editor de fases.
+An Intellivision platform game, with a level editor.   (English below)
+
+https://github.com/lrrosa/1001nights-intv
+
+
+PORTUGUÊS
+---------
+
+Este pacote já traz tudo o que é preciso: o jogo (1001nights.rom), o
+emulador jzIntv, ROMs de sistema livres e um Python para o editor.
+
+JOGAR
+  Windows: dois cliques em jogar.bat
+  Linux:   ./jogar.sh
+  macOS:   dois cliques em Jogar.command
+
+  Setas ......................... mover
+  Shift ......................... pular
+  Ctrl ou Alt ................... ação: espada, passo cuidadoso (com a seta)
+  Teclas numéricas .............. pausa
+  F9 tela cheia, F12 reinicia, F1 sai
+
+  A ROM 1001nights.rom também roda em outros emuladores e em cartuchos
+  flash (LTO Flash!, etc.).
+
+EDITOR DE FASES
+  Windows: dois cliques em editor.bat
+  Linux:   ./editor.sh
+  macOS:   dois cliques em Editor.command
+
+  O editor abre no navegador (http://127.0.0.1:8611/). Feche a janela do
+  terminal (ou Ctrl+C) para encerrá-lo. Abra a fase "LEVEL 1" (arquivo
+  1001nights/mylevels/level-1.txt) para ver uma fase de demonstração
+  completa. Manual: 1001nights/editor/README.md
+
+ROMS DO SISTEMA
+  O jogo roda com as ROMs livres do jzIntv (jzintv/rom/miniexec.bin e
+  minigrom.bin). Se você tiver as ROMs originais da Mattel, copie exec.bin e
+  grom.bin para esta pasta (ao lado de 1001nights.rom) e elas serão usadas
+  no lugar.
+
+macOS
+  Os programas não são assinados pela Apple. Se o macOS bloquear, abra o
+  Terminal nesta pasta e rode uma vez:
+      xattr -dr com.apple.quarantine .
+  Ou clique com o botão direito no .command > Abrir.
+
+LINUX
+  O emulador precisa de uma sessão gráfica (X11 ou Wayland). Em sistemas
+  mínimos pode faltar alguma biblioteca de som ou vídeo do sistema.
+
+
+ENGLISH
+-------
+
+This package has everything needed: the game (1001nights.rom), the jzIntv
+emulator, free system ROMs and a Python for the editor.
+
+PLAY
+  Windows: double-click jogar.bat
+  Linux:   ./jogar.sh
+  macOS:   double-click Jogar.command
+
+  Arrow keys .................... move
+  Shift ......................... jump
+  Ctrl or Alt ................... action: sword, careful step (with arrow)
+  Number keys ................... pause
+  F9 full screen, F12 reset, F1 quit
+
+  1001nights.rom also runs in other emulators and on flash carts.
+
+LEVEL EDITOR
+  Windows: double-click editor.bat
+  Linux:   ./editor.sh
+  macOS:   double-click Editor.command
+
+  The editor opens in your web browser (http://127.0.0.1:8611/). Close the
+  terminal window (or Ctrl+C) to stop it. Open the level "LEVEL 1"
+  (1001nights/mylevels/level-1.txt) for a complete demo level. Manual:
+  1001nights/editor/README.md
+
+SYSTEM ROMS
+  The game runs on jzIntv's free system ROMs (jzintv/rom/miniexec.bin and
+  minigrom.bin). If you own Mattel's original ROMs, copy exec.bin and
+  grom.bin into this folder (next to 1001nights.rom) to use them instead.
+
+macOS
+  The programs are not signed by Apple. If macOS blocks them, open Terminal
+  in this folder and run once:
+      xattr -dr com.apple.quarantine .
+  Or right-click the .command file > Open.
+
+LINUX
+  The emulator needs a desktop session (X11 or Wayland).
+
+
+LICENSES
+  1001 Nights Adventure: GPL v3 or later (1001nights/LICENSE).
+  jzIntv: GPL v2 or later (jzintv/COPYING.txt, jzintv/SOURCE.txt).
+  Python: PSF License (python/). Pillow: MIT-CMU License.

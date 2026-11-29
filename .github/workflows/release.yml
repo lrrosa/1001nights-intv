@@ -1,0 +1,114 @@
+# Release packages: jzIntv built from source for each system, the game ROM,
+# the level editor and a Python with Pillow, in one archive per system.
+# A tag v* makes a draft GitHub release with all of them; a manual run
+# (Actions > release > Run workflow) only keeps them as workflow artifacts.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+    branches: [packaging]   # TEMP while setting the workflow up
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  JZINTV_REPO: moqucu/jzintv
+  JZINTV_COMMIT: b6e916ced0d5f8e59e38fc0bbf98542248908d9d
+  PBS_TAG: '20261026'          # astral-sh/python-build-standalone release
+  PY_VERSION: '3.12.16'
+
+jobs:
+  package:
+    name: ${{ matrix.os }}-${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows, arch: x64,   runner: windows-2022,   py: x86_64-pc-windows-msvc }
+          - { os: linux,   arch: x64,   runner: ubuntu-22.04,   py: x86_64-unknown-linux-gnu }
+          - { os: macos,   arch: arm64, runner: macos-14,       py: aarch64-apple-darwin }
+          - { os: macos,   arch: x64,   runner: macos-15-intel, py: x86_64-apple-darwin }
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: jzIntv source
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ env.JZINTV_REPO }}
+          ref: ${{ env.JZINTV_COMMIT }}
+          path: jzintv-src
+
+      - name: Version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V=${GITHUB_REF#refs/tags/}; else V=dev-${GITHUB_SHA::7}; fi
+          echo "VERSION=$V" >> "$GITHUB_ENV"
+
+      - name: SDL2 (Linux)
+        if: matrix.os == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
+
+      - name: SDL2 (macOS)
+        if: matrix.os == 'macos'
+        run: brew install sdl2
+
+      - name: MSYS2 (Windows)
+        if: matrix.os == 'windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          install: make mingw-w64-x86_64-gcc mingw-w64-x86_64-SDL2
+
+      - name: Build jzIntv
+        if: matrix.os != 'windows'
+        run: sh packaging/build-jzintv.sh jzintv-src ${{ matrix.os }} jzbin
+
+      - name: Build jzIntv (Windows)
+        if: matrix.os == 'windows'
+        shell: msys2 {0}
+        run: sh packaging/build-jzintv.sh jzintv-src windows jzbin
+
+      - name: Python
+        run: |
+          curl -fsSL -o python.tar.gz \
+            "https://github.com/astral-sh/python-build-standalone/releases/download/$PBS_TAG/cpython-$PY_VERSION+$PBS_TAG-${{ matrix.py }}-install_only_stripped.tar.gz"
+
+      - name: Package
+        run: sh packaging/make-package.sh "$VERSION" ${{ matrix.os }} ${{ matrix.arch }} jzbin jzintv-src python.tar.gz dist
+
+      - name: jzIntv source archive
+        if: matrix.os == 'linux'
+        run: git -C jzintv-src archive --format=tar.gz --prefix=jzintv-$JZINTV_COMMIT/ -o "$PWD/dist/jzintv-source-$JZINTV_COMMIT.tar.gz" HEAD
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-${{ matrix.os }}-${{ matrix.arch }}
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+            dist/*.rom
+            dist/smoke-*/
+          if-no-files-found: error
+
+  release:
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "1001 Nights Adventure $TAG" \
+            --notes "Packages for Windows, Linux and macOS: the game, the level editor, jzIntv and a Python." \
+            dist/*.zip dist/*.tar.gz "dist/1001nights-$TAG.rom"
