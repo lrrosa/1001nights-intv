@@ -28,7 +28,7 @@ jobs:
         include:
           - { os: windows, arch: x64,   runner: windows-2022,   py: x86_64-pc-windows-msvc }
           - { os: linux,   arch: x64,   runner: ubuntu-22.04,   py: x86_64-unknown-linux-gnu }
-          - { os: macos,   arch: arm64, runner: macos-14,       py: aarch64-apple-darwin }
+          - { os: macos,   arch: arm64, runner: macos-15,       py: aarch64-apple-darwin }
           - { os: macos,   arch: x64,   runner: macos-15-intel, py: x86_64-apple-darwin }
     runs-on: ${{ matrix.runner }}
     defaults:
@@ -49,13 +49,11 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V=${GITHUB_REF#refs/tags/}; else V=dev-${GITHUB_SHA::7}; fi
           echo "VERSION=$V" >> "$GITHUB_ENV"
 
-      - name: SDL2 (Linux)
+      - name: Headers for SDL2's video and sound back ends (Linux)
         if: matrix.os == 'linux'
-        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
-
-      - name: SDL2 (macOS)
-        if: matrix.os == 'macos'
-        run: brew install sdl2
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake libx11-dev libxext-dev libxrandr-dev libxcursor-dev             libxi-dev libxss-dev libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols             libegl-dev libgl-dev libdecor-0-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev
 
       - name: MSYS2 (Windows)
         if: matrix.os == 'windows'
