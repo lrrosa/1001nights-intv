@@ -17,7 +17,16 @@ PAL = [(0, 0, 0), (0, 45, 255), (255, 61, 16), (201, 207, 171), (56, 107, 63),
 CARD = {n: gfx_bg.parse(a) for n, a in gfx_bg.CARDS}
 CARD.update({n: gfx_bg.parse(a) for n, a in gfx_bg.TART.items()})   # per-theme bitmaps
 THEME_IDX = {"dungeon": 0, "palace": 1, "tower": 2}
-GROM = open(os.path.join(ROOT, "..", "grom.bin"), "rb").read()
+def _grom():
+    """Mattel's grom.bin, else jzIntv's free minigrom.bin (release packages)"""
+    for p in (os.path.join(ROOT, "..", "grom.bin"),
+              os.path.join(ROOT, "..", "jzintv", "rom", "minigrom.bin")):
+        if os.path.exists(p):
+            return open(p, "rb").read()
+    return bytes(2048)                  # no font: text shows as blanks
+
+
+GROM = _grom()
 
 THEMES = {
     "dungeon": dict(bg=0, wall=3, floor=9, side=4, pillar=3, pback=11, back=4, gate=8),

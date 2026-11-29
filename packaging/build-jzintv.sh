@@ -35,14 +35,17 @@ COMMON="GNU_READLINE=0 WARN= WARNXX= -j$J"
 case $OS in
 linux)
     build_sdl2
-    make -f Makefile.linux_sdl2 $COMMON ../bin/jzintv ../bin/as1600 ../bin/bin2rom
+    # jzIntv includes <SDL2/SDL.h>: add the include dir above SDL2/
+    make -f Makefile.linux_sdl2 $COMMON \
+        SDL2_CFLAGS="$(sdl2-config --cflags) -I$WORK/prefix/include -DUSE_SDL2" \
+        ../bin/jzintv ../bin/as1600 ../bin/bin2rom
     X=
     ;;
 macos)
     build_sdl2
     make -f Makefile.osx_sdl2 $COMMON LTO= ARCH="-arch $(uname -m)" \
         MACOS_VERSION_MIN=11.0 \
-        SDL2_CFLAGS="-DUSE_SDL2 $(sdl2-config --cflags)" \
+        SDL2_CFLAGS="-DUSE_SDL2 $(sdl2-config --cflags) -I$WORK/prefix/include" \
         SDL2_LFLAGS="$(sdl2-config --static-libs) -framework AppKit -framework Foundation -lobjc" \
         ../bin/jzintv ../bin/as1600 ../bin/bin2rom
     X=
