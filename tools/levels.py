@@ -401,6 +401,7 @@ def main():
     files = sorted(glob.glob(os.path.join(ROOT, "levels", "level*.txt")))
     levels = []
     ok = True
+    os.makedirs(os.path.join(ROOT, "build"), exist_ok=True)
     for n, f in enumerate(files):
         try:
             L = convert(f, n + 1)
