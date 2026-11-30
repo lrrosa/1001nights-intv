@@ -5,8 +5,8 @@
 # Layout of the package (the same as a development checkout):
 #   1001nights-<version>/
 #     1001nights.rom          the game, ready to play
-#     jogar / editor          launchers (.bat, .sh or .command)
-#     LEIA-ME.txt             how to use it (Portuguese and English)
+#     play / editor           launchers (.bat, .sh or .command)
+#     README.txt              how to use it
 #     1001nights/             game source, levels and the level editor
 #     jzintv/bin/             jzIntv, as1600 and bin2rom built from source
 #     jzintv/rom/             jzIntv's free EXEC and GROM replacements
@@ -58,14 +58,14 @@ rm -f "$T"/*.bin "$T"/*.rom
 ls "$T"/shot*.gif > /dev/null || { echo "smoke test: no screenshot"; cat "$T/log.txt"; exit 1; }
 
 # launchers and instructions
-cp "$HERE/LEIA-ME.txt" "$STAGE/"
+cp "$HERE/README.txt" "$STAGE/"
 case $OS in
-windows) cp "$HERE/launchers/jogar.bat" "$HERE/launchers/editor.bat" "$STAGE/" ;;
-linux)   cp "$HERE/launchers/jogar.sh" "$HERE/launchers/editor.sh" "$STAGE/"
-         chmod +x "$STAGE/jogar.sh" "$STAGE/editor.sh" ;;
-macos)   cp "$HERE/launchers/jogar.sh" "$STAGE/Jogar.command"
+windows) cp "$HERE/launchers/play.bat" "$HERE/launchers/editor.bat" "$STAGE/" ;;
+linux)   cp "$HERE/launchers/play.sh" "$HERE/launchers/editor.sh" "$STAGE/"
+         chmod +x "$STAGE/play.sh" "$STAGE/editor.sh" ;;
+macos)   cp "$HERE/launchers/play.sh" "$STAGE/Play.command"
          cp "$HERE/launchers/editor.sh" "$STAGE/Editor.command"
-         chmod +x "$STAGE/Jogar.command" "$STAGE/Editor.command" ;;
+         chmod +x "$STAGE/Play.command" "$STAGE/Editor.command" ;;
 esac
 chmod +x "$STAGE/1001nights/editor.sh" "$STAGE/1001nights/build.sh" 2>/dev/null || true
 
