@@ -285,8 +285,11 @@ CARDS = [
 # open exit: a flight of stairs rising inside the doorway, bottom left to
 # top right, each step a slab with a dark seam under it, between the door
 # posts: STAIRS_A (lower-left cell, with the left post) runs on into
-# STAIRS_B (upper-right cell, with the right post); DOOR_POST is the
-# upper-left cell, the lower-right one stays dark (under the stairs)
+# STAIRS_B (upper-right cell, with the right post); under the upper steps
+# STAIRS_C carries the lower slabs on to the right post; DOOR_POST is the
+# upper-left cell.  (GROM card 192 is the same post, but a GROM card can't
+# take the grey wall colour in colour-stack mode: colours 8-15 turn it into
+# a coloured-squares card.)
 ("STAIRS_A", """
 #.....##
 #.......
@@ -303,6 +306,16 @@ CARDS = [
 ....####
 .......#
 ..######
+.......#
+########
+.......#
+"""),
+("STAIRS_C", """
+########
+.......#
+########
+.......#
+########
 .......#
 ########
 .......#
@@ -387,9 +400,33 @@ CARDS = [
 # same slots show different pieces in each theme.  Every bitmap is stored once
 # (TART_xxx); each theme is a list of references, one per slot.
 # ---------------------------------------------------------------------------
-THEME_SLOTS = ["PTOP", "PSHAFT", "PBOT", "PBACK",       # pillar: front + back
+#
+# A theme (THEMES below) names a bitmap for each of 11 roles.  The roles in
+# SHARED_ROLES have no slot of their own: each theme points them at a slot
+# that already holds the same bitmap, or at XTRA when it is a picture of its
+# own (palace pillar base, tower window's lower right).  That fits the three
+# themes into 10 slots; the game looks the shared roles up in TH_<ROLE>.
+THEME_ROLES = ["PTOP", "PSHAFT", "PBOT", "PBACK",       # pillar: front + back
                "WSIDE_E", "WSIDE_O", "WSIDE_B",        # wall shadow (even/odd/bottom row)
                "DECO_A", "DECO_B", "DECO_C", "DECO_D"] # patch (dungeon, palace) / window (tower)
+SHARED_ROLES = ["PBOT", "DECO_D"]
+THEME_SLOTS = [r for r in THEME_ROLES if r not in SHARED_ROLES] + ["XTRA"]
+
+
+def theme_slots(t):
+    """theme role dict -> (slot -> bitmap, shared role -> slot)"""
+    slots = {s: t[s] for s in THEME_SLOTS if s != "XTRA"}
+    where = {}
+    for r in SHARED_ROLES:
+        same = [s for s in slots if slots[s] == t[r]]
+        if same:
+            where[r] = same[0]
+        else:
+            assert "XTRA" not in slots, "two shared roles need XTRA: %r" % t
+            slots["XTRA"] = t[r]
+            where[r] = "XTRA"
+    slots.setdefault("XTRA", slots[THEME_SLOTS[0]])     # unused in this theme
+    return slots, where
 
 
 def _cut(art):
@@ -715,14 +752,20 @@ def main():
     lines.append("")
     # per-theme slot lists and the shared bitmaps
     used = []
+    packed = []
     for t in THEMES:
-        assert sorted(t) == sorted(THEME_SLOTS), t
+        assert sorted(t) == sorted(THEME_ROLES), t
+        slots, where = theme_slots(t)
+        packed.append((slots, where))
         for slot in THEME_SLOTS:
-            if t[slot] not in used:
-                used.append(t[slot])
+            if slots[slot] not in used:
+                used.append(slots[slot])
     lines.append("THEME_TAB:  DECLE   " + ", ".join("TH_LIST%d" % i for i in range(len(THEMES))))
-    for i, t in enumerate(THEMES):
-        lines.append("TH_LIST%d:   DECLE   " % i + ", ".join("TART_" + t[slot] for slot in THEME_SLOTS))
+    for i, (slots, _) in enumerate(packed):
+        lines.append("TH_LIST%d:   DECLE   " % i + ", ".join("TART_" + slots[slot] for slot in THEME_SLOTS))
+    # card number of each shared role, per theme
+    for r in SHARED_ROLES:
+        lines.append("%-11s DECLE   " % ("TH_" + r + ":") + ", ".join("C_" + where[r] for _, where in packed))
     for n in used:
         w = pack(parse(TART[n]))
         lines.append("TART_%-11s DECLE   " % (n + ":") + ", ".join("$%04X" % v for v in w))

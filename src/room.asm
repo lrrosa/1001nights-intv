@@ -767,7 +767,10 @@ DT_PILLAR: PROC
         MVII    #C_PSHAFT, R0
         CALL    CARDC
         INCR    R1
-        MVII    #C_PBOT, R0
+        MVI     THEME, R2           ; base: its own card only in the palace
+        ADDI    #TH_PBOT, R2
+        MVI@    R2, R0
+        CLRR    R2
         CALL    CARDC
         CLRR    R1
         MVII    #1, R2
@@ -1004,8 +1007,8 @@ DT_EXIT: PROC
         MVII    #1, R2
         CALL    CARDC
         ; inside the arch: the door panel while it is down, else a flight
-        ; of stairs going up (upper row: empty | steps, lower row: steps |
-        ; dark under the upper steps)
+        ; of stairs going up (upper row: left post | steps, lower row:
+        ; steps | the lower slabs running on to the right post)
         CALL    GATEPOS
         PSHR    R0
         MVII    #COL_WALL, R3
@@ -1039,9 +1042,9 @@ DT_EXIT: PROC
 @@o2:   MVII    #C_STAIRS_A, R0
         CLRR    R2
         CALL    CARDC
-        CLRR    R0                  ; dark under the upper flight
+        MVII    #C_STAIRS_C, R0
         MVII    #1, R2
-        CALL    PUTC
+        CALL    CARDC
         PULR    R7
         ENDP
 
@@ -1119,7 +1122,9 @@ DRAW_DECO: PROC
         MVII    #2, R1
         CLRR    R2
         CALL    CARDC
-        MVII    #C_DECO_D, R0
+        MVI     THEME, R2           ; lower right: the patch repeats DECO_A
+        ADDI    #TH_DECO_D, R2
+        MVI@    R2, R0
         MVII    #1, R2
         CALL    CARDC
         PULR    R7
