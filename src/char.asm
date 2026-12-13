@@ -358,9 +358,56 @@ BLOCKCHK: PROC
 @@hit:  PULR    R1
         MVII    #1, R0
         PULR    R7
-@@none: PULR    R1
+@@none: PULR    R1                  ; old centre
+        MVI     CURID, R0
+        TSTR    R0
+        BNEQ    @@none0
+        CALL    GUARD_BLOCK         ; the player: a guard stops him too
+        PULR    R7
 @@none0: CLRR   R0
         PULR    R7
+        ENDP
+
+;; GUARD_BLOCK -- the player moved from x = R1: a live guard in his row,
+;;   ahead of where he was, stops him GUARD_GAP px before it, as a wall
+;;   would (no running or jumping past a guard).  R0 != 0 if stopped.
+GUARD_GAP   EQU     12
+GUARD_BLOCK: PROC
+        MVI     GU8 + O_ON, R0
+        TSTR    R0
+        BEQ     @@no
+        MVI     GU8 + O_ACT, R0
+        CMPI    #A_DEAD, R0
+        BEQ     @@no
+        MVI     GU8 + O_ROW, R0
+        CMP     CUR_ROW, R0
+        BNEQ    @@no
+        MVI     GU16 + O_X, R2      ; the guard's x
+        MVI     CUR_X, R0           ; x after the move
+        CMPR    R1, R0              ; new - old
+        BLT     @@left
+        CMPR    R2, R1              ; moving right, from its left?
+        BGE     @@no
+        SUBI    #GUARD_GAP, R2
+        CMPR    R2, R0              ; new - (gx - GAP)
+        BLE     @@no
+        CMPR    R1, R2              ; closer already: he stays where he was
+        BGE     @@set
+        MOVR    R1, R2
+        B       @@set
+@@left: CMPR    R2, R1              ; moving left, from its right?
+        BLE     @@no
+        ADDI    #GUARD_GAP, R2
+        CMPR    R2, R0              ; new - (gx + GAP)
+        BGE     @@no
+        CMPR    R1, R2
+        BLE     @@set
+        MOVR    R1, R2
+@@set:  MVO     R2, CUR_X
+        MVII    #1, R0
+        JR      R5
+@@no:   CLRR    R0
+        JR      R5
         ENDP
 
 ;; ------------------------------------------------------------------------ ;;
