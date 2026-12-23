@@ -1,0 +1,6 @@
+# for --show: run a little and leave the prince standing mid-room
+wait 4
+in R
+wait 10
+in -
+wait 8

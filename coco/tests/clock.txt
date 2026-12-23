@@ -1,0 +1,48 @@
+# the clock: 20 ticks a second; the minutes left are told every 5 and each
+# of the last 5; at 0 the game is over
+wait 2
+expect16 secleft 3600
+expect msgnum 3c
+wait 20
+expect16 secleft 3599
+wait 100
+expect16 secleft 3594
+expect msgtmr 00
+# 55 minutes
+poke16 secleft 3301
+until msgnum 55 25
+expect16 secleft 3300
+expect msgtmr 31
+shot
+wait 48
+expect msgtmr 01
+wait 1
+expect msgtmr 00
+# 54: nothing is said
+poke16 secleft 3241
+wait 21
+expect16 secleft 3240
+expect lastmin 36
+expect msgtmr 00
+# 4 minutes, then the last one
+poke16 secleft 241
+until msgnum 4 25
+wait 60
+poke16 secleft 61
+until msgnum 1 25
+expect16 msgptr MSG_MIN1
+shot
+# time is up: game over, then the title
+poke16 secleft 1
+until gstate 3 25
+wait 2
+screen
+wait 30
+shot
+in A
+wait 1
+in -
+wait 2
+screen
+expect theme 01
+shot

@@ -1,0 +1,70 @@
+level 3
+# Room 4: the drop plate (tile 23) slams open gate 2 (tile 26) in 3 ticks
+wait 4
+poke room 4
+poke newroom 1
+poke prow 2
+poke py+1 92
+poke px+1 24
+poke pdir 0
+wait 2
+expect gatest+2 00
+shot
+poke px+1 56
+wait 1
+expect gatest+2 88
+shot
+wait 3
+expect gatest+2 18
+shot
+# room 2: slicers at tiles 23 (phase 0) and 26 (phase 8); standing in
+# the first one, the prince dies when it shuts
+poke room 2
+poke newroom 1
+poke prow 2
+poke py+1 92
+poke px+1 24
+poke pdir 0
+wait 2
+expect slclk 0c
+expect tanim+23 01
+shot
+wait 1
+expect slclk 0d
+expect tanim+23 01
+expect tanim+26 01
+shot
+poke px+1 56
+wait 30
+expect pact 0c
+expect gstate 01
+shot
+# room 8: a skill 1 guard (blocks 150 thrusts in 256), tile 24 facing
+# right.  The prince (the level restarted), sword drawn, 24 px away,
+# thrusts once the guard's reaction delay is over: blocked (gch+8 = $0A,
+# its hit points stay 3), and the guard strikes back
+poke gstate 1
+poke gstmr 30
+in A
+wait 1
+in -
+wait 2
+poke hassword 1
+poke room 8
+poke newroom 1
+poke prow 2
+poke py+1 92
+poke px+1 96
+poke pdir 1
+wait 11
+expect pact 08
+in A
+wait 1
+expect gch+8 0a
+in -
+wait 2
+shot
+wait 2
+expect gch+13 03
+wait 2
+expect gch+8 09

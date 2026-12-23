@@ -1,0 +1,37 @@
+# P stops everything: the prince, the clock, traps; P, SPACE or SHIFT go on
+wait 4
+in R
+wait 4
+in PR
+wait 1
+in R
+expect paused 01
+expect px 00 30
+expect16 msgptr MSG_PAUSED
+wait 1
+shot
+wait 70
+expect px 00 30
+expect paused 01
+expect16 secleft 3600
+in PR
+wait 1
+in R
+expect paused 00
+wait 4
+expect px 00 43
+in -
+wait 12
+in P
+wait 1
+in -
+wait 3
+expect paused 01
+in A
+wait 1
+in -
+expect paused 00
+expect pact 00
+wait 3
+expect pact 00
+shot

@@ -57,8 +57,12 @@ BAND = set("_|~^GgPDhLxfsCErk")
 POTION = {"h": ("POTION_S", 2), "L": ("POTION_B", 15), "x": ("POTION_S", 5), "f": ("POTION_S", 13)}
 
 
-def render_room(room, theme="dungeon", status=None):
-    """room: 3 strings of 10 tiles, 2 chars each (type char + modifier)."""
+def room_cards(room, theme="dungeon", status=None, below=None):
+    """the room's 20x12 card grid: each cell is None or (card name, colour,
+    deco).  room: 3 strings of 10 tiles, 2 chars each (type char + modifier).
+    below: the top row of the room below, if any (a wall that goes on into
+    it keeps its shadow down to the bottom edge).
+    Also used by the CoCo port (coco/tools/render.py)."""
     th = THEMES[theme]
     sl = gfx_bg.THEMES[THEME_IDX[theme]]     # role -> bitmap name
     grid = [[None] * 20 for _ in range(12)]
@@ -139,9 +143,12 @@ def render_room(room, theme="dungeon", status=None):
             if t in BAND and n not in BAND and n != '#' and free(R + 3, C):
                 put(R + 3, C, "FLOOR_RE", th["floor"])
             if t == '#' and n != '#':
+                # as room.asm: when the wall goes on below, so does its
+                # shadow; otherwise the bottom card has the diagonal edge
+                down = T(r + 1, c) if r < 2 else (below[c * 2] if below else '.')
                 for k in range(4):
                     if free(R + k, C):
-                        role = "WSIDE_B" if k == 3 else ("WSIDE_E", "WSIDE_O")[k % 2]
+                        role = "WSIDE_B" if k == 3 and down != '#' else ("WSIDE_E", "WSIDE_O")[k % 2]
                         put(R + k, C, sl[role], th["side"])
 
     for cc in range(20):
@@ -153,7 +160,14 @@ def render_room(room, theme="dungeon", status=None):
         col = 20 - len(text)
         for i, ch in enumerate(text):
             grid[0][col + i] = ("@" + ch, 7, False)
+    return grid
 
+
+def render_room(room, theme="dungeon", status=None, below=None):
+    """room: 3 strings of 10 tiles, 2 chars each (type char + modifier);
+    below: top row of the room below (see room_cards)."""
+    th = THEMES[theme]
+    grid = room_cards(room, theme, status, below)
     img = Image.new("RGB", (160, 96), PAL[th["bg"]])
     px = img.load()
     for cr in range(12):

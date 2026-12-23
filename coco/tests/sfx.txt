@@ -1,0 +1,55 @@
+# every effect in turn, the prince standing (run with --tape=...)
+poke PIA1CA 0x3C
+wait 6
+# JUMP
+poke16 s_next SFX_JUMP
+wait 14
+# LAND
+poke16 s_next SFX_LAND
+wait 14
+# THUD
+poke16 s_next SFX_THUD
+wait 14
+# SWORD
+poke16 s_next SFX_SWORD
+wait 14
+# CLANG
+poke16 s_next SFX_CLANG
+wait 14
+# HIT
+poke16 s_next SFX_HIT
+wait 14
+# GATE
+poke16 s_next SFX_GATE
+wait 14
+# CRASH
+poke16 s_next SFX_CRASH
+wait 14
+# DRINK
+poke16 s_next SFX_DRINK
+wait 14
+# DIE
+poke16 s_next SFX_DIE
+wait 14
+# PICKUP
+poke16 s_next SFX_PICKUP
+wait 14
+# PLATE
+poke16 s_next SFX_PLATE
+wait 14
+# SLAM
+poke16 s_next SFX_SLAM
+wait 14
+# SLICE
+poke16 s_next SFX_SLICE
+wait 14
+# SPIKE
+poke16 s_next SFX_SPIKE
+wait 14
+# LIFE
+poke16 s_next SFX_LIFE
+wait 14
+# STEP
+poke16 s_next SFX_STEP
+wait 14
+poke PIA1CA 0x34

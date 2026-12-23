@@ -1,0 +1,50 @@
+# level 1, room 8, no sword: the guard (x about 47) stops the prince like a
+# wall, 12 px before it.  Running: he stops at about 66 and the guard kills
+# him (pact 0c).  A running jump: he lands in front of it, not past it.
+wait 4
+poke room 8
+poke newroom 1
+poke prow 2
+poke py+1 92
+poke px+1 130
+poke pdir 1
+wait 2
+in L
+wait 22
+expect px+1 45
+expect gch+1 2f
+shot
+in -
+wait 30
+expect px+1 45
+expect pact 0c
+expect gstate 01
+shot
+# again, a running jump from further away
+poke gstate 1
+poke gstmr 30
+in A
+wait 1
+in -
+wait 2
+poke room 8
+poke newroom 1
+poke prow 2
+poke py+1 92
+poke px+1 140
+poke pdir 1
+wait 2
+in L
+wait 7
+in LJ
+wait 1
+in L
+wait 12
+in -
+expect px+1 3e
+expect gch+1 33
+expect pact 0c
+shot
+wait 40
+expect px+1 3e
+expect gstate 01

@@ -1,0 +1,19 @@
+# level 1, first room: stand, run right, stop, turn, run left into the wall
+wait 4
+shot
+in R
+wait 8
+shot
+in -
+wait 8
+shot
+in L
+wait 4
+shot
+wait 30
+shot
+in -
+wait 10
+shot
+expect px 00 14
+expect room 01

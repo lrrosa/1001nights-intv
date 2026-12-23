@@ -1,0 +1,39 @@
+level 0
+# title, story, help, the level's name, the game
+screen
+expect theme 01
+wait 30
+shot
+in A
+wait 2
+in -
+wait 2
+shot
+# a key held down does not skip the next page
+in A
+wait 20
+in -
+wait 2
+shot
+in J
+wait 1
+in -
+wait 2
+shot
+in R
+wait 1
+in -
+wait 2
+screen
+expect level 00
+expect theme 00
+shot
+# the level begins by itself after 5 seconds
+wait 90
+screen
+wait 14
+playing
+expect room 01
+expect php 03 03
+expect hassword 00
+expect16 secleft 3600

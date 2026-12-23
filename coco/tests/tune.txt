@@ -1,0 +1,8 @@
+level 0
+# the title's tune, recorded through the cassette output (run with
+# --tape=...); tools/checktune.py compares it with src/sound.asm
+poke PIA1CA 0x3C
+wait 400
+screen
+poke PIA1CA 0x34
+wait 2

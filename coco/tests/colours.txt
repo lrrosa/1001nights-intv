@@ -1,0 +1,47 @@
+level 0
+# C on the title swaps blue and orange in everything; the levels too
+expect swapped 00
+expect TEXT_COL+24 aa aa
+wait 3
+shot
+in C
+wait 1
+in -
+wait 2
+screen
+expect swapped ff
+expect TEXT_COL+24 55 55
+expect KINDMAP 00 01 02 03 00 01 03 02
+shot
+# another key goes on to the story
+in A
+wait 1
+in -
+wait 3
+screen
+shot
+in A
+wait 1
+in -
+wait 2
+in A
+wait 1
+in -
+wait 2
+in A
+wait 1
+in -
+wait 2
+expect theme 00
+shot
+in A
+wait 1
+in -
+wait 3
+playing
+shot
+# a guard too
+poke room 8
+poke newroom 1
+wait 3
+shot

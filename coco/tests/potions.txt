@@ -1,0 +1,124 @@
+# level 1.  Room 3: drink the heal potion (tile 3) with 1 hit point
+wait 4
+poke room 3
+poke newroom 1
+poke prow 0
+poke py+1 28
+poke px+1 56
+poke pdir 0
+poke php 1
+wait 2
+shot
+in A
+wait 1
+in -
+wait 5
+shot
+wait 8
+expect php 02
+expect pact 00
+shot
+# back into the room: still gone
+poke newroom 1
+wait 2
+shot
+# room 10: the life potion (tile 24): 4 hearts, all full
+poke room 10
+poke newroom 1
+poke prow 2
+poke py+1 92
+poke px+1 72
+wait 2
+in A
+wait 1
+in -
+wait 14
+expect php 04 04
+shot
+# room 4: the sword (tile 11)
+poke room 4
+poke newroom 1
+poke prow 1
+poke py+1 60
+poke px+1 24
+wait 2
+in A
+wait 1
+in -
+wait 12
+expect hassword 01
+shot
+# the level again: the potion and the sword are back, the life potion's heart
+# is lost
+poke gstate 1
+poke gstmr 30
+in A
+wait 1
+in -
+wait 2
+expect gstate 00
+expect room 01
+expect php 03 03
+expect hassword 00
+poke room 3
+poke newroom 1
+poke prow 0
+poke py+1 28
+poke px+1 40
+wait 2
+expect ROOM_TILES+63 09
+shot
+# the life potion once more, then room 13: the exit door, closed; its plate
+# is in room 15 (tile 25)
+poke room 10
+poke newroom 1
+poke prow 2
+poke py+1 92
+poke px+1 72
+wait 2
+in A
+wait 1
+in -
+wait 14
+expect php 04 04
+poke room 13
+poke newroom 1
+poke prow 2
+poke py+1 92
+poke px+1 104
+wait 2
+shot
+poke room 15
+poke newroom 1
+poke px+1 88
+wait 3
+expect gatest b4
+wait 14
+expect gatest a0
+poke room 13
+poke newroom 1
+poke px+1 100
+wait 2
+shot
+in U
+wait 1
+in -
+wait 3
+shot
+wait 5
+expect gstate 02
+expect pon 00
+# the next level: its name, then it starts with the heart won
+wait 14
+screen
+shot
+in A
+wait 1
+in -
+wait 3
+playing
+expect level 01
+expect room 01
+expect php 04 04
+expect hassword 01
+shot

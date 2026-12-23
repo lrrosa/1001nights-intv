@@ -1,0 +1,19 @@
+# level 1, first room: the torch flame cycles through its 3 frames
+wait 4
+shot
+wait 1
+shot
+wait 1
+shot
+wait 1
+shot
+wait 1
+shot
+wait 1
+shot
+wait 1
+shot
+wait 1
+shot
+wait 1
+shot

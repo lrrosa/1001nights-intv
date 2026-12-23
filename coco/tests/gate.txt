@@ -1,0 +1,39 @@
+# level 1, room 3: run into the closed gate (tile 17), step on its plate
+# (tile 12), watch it rise, go through, watch it come down again
+wait 4
+poke room 3
+poke newroom 1
+poke prow 1
+poke py+1 60
+poke px+1 104
+poke pdir 0
+wait 2
+shot
+in R
+wait 10
+in -
+wait 6
+expect px 00 73
+expect gatest+1 18
+shot
+poke px+1 40
+wait 2
+expect tanim+12 02
+shot
+wait 4
+expect gatest+1 2c
+shot
+wait 10
+expect gatest+1 40
+shot
+poke px+1 104
+in R
+wait 12
+in -
+wait 6
+expect px 00 98
+expect room 03
+# open 40 ticks, then down 1 px every 15 ticks
+wait 100
+expect gatest+1 66
+shot

@@ -1,0 +1,18 @@
+# run right from the start: through room 2 to its wall; CPU meter while running
+wait 2
+in R
+wait 12
+peek idle 2
+shot
+wait 14
+expect room 01
+expect px 00 87
+peek idle 2
+shot
+wait 30
+expect room 02
+expect px 00 5f
+shot
+in -
+wait 10
+peek idle 2

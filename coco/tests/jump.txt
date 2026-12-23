@@ -1,0 +1,28 @@
+# level 1, room 1: a standing jump (31 px), then a running jump (56 px)
+wait 4
+expect px 00 28
+in JR
+wait 1
+in -
+wait 6
+shot
+wait 9
+expect px 00 47
+expect pact 00
+shot
+in R
+wait 10
+expect px 00 66
+in RJ
+wait 1
+in R
+wait 3
+shot
+wait 5
+expect px 00 02
+expect pact 02
+in -
+wait 10
+expect px 00 0b
+expect room 02
+shot

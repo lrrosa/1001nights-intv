@@ -1,0 +1,71 @@
+# level 1 falls.  1: room 2, walk left off the row 1 ledge: 1 row, soft
+wait 4
+poke room 2
+poke newroom 1
+poke prow 1
+poke py+1 60
+poke px+1 72
+poke pdir 1
+wait 2
+in L
+wait 6
+in -
+wait 12
+expect prow 02
+expect px 00 3d
+expect py 00 5c
+expect php 03
+shot
+# 2: room 9, run right off row 0 into the gap: 2 rows, a hit point lost
+poke room 9
+poke newroom 1
+poke prow 0
+poke py+1 28
+poke px+1 20
+poke pdir 0
+wait 2
+in R
+wait 5
+in -
+wait 6
+shot
+wait 10
+expect prow 02
+expect px 00 22
+expect py 00 5c
+expect php 02
+shot
+# 3: room 6 row 1, column 3: through row 2 into room 11 (2 rows)
+poke room 6
+poke newroom 1
+poke prow 1
+poke py+1 60
+poke px+1 56
+wait 9
+shot
+wait 12
+expect room 0b
+expect prow 00
+expect py 00 1c
+expect php 01
+shot
+# 4: room 14 row 1 over the spikes: dead; SHIFT a second later restarts
+poke room 14
+poke newroom 1
+poke prow 1
+poke py+1 60
+poke px+1 40
+wait 45
+expect pact 0c
+expect php 00
+expect gstate 01
+shot
+in J
+wait 1
+in -
+wait 2
+expect gstate 00
+expect room 01
+expect php 03
+expect pact 00
+shot

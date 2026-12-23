@@ -1,0 +1,286 @@
+# from level to level: the exit, the next level's name, its start; after the
+# last one the ending, then the title.  (generated once from the levels' files)
+# level 1: THE DUNGEON
+playing
+expect level 00
+expect theme 00
+expect lv_rooms 0f
+expect room 01
+expect prow 02
+expect px 00 28
+expect pdir 00
+expect hassword 00
+expect php 03 03
+expect gstate 00
+shot
+poke gstate 2
+poke pon 0
+wait 14
+screen
+expect level 01
+shot
+in A
+wait 1
+in -
+wait 3
+# level 2: THE CELLS
+playing
+expect level 01
+expect theme 00
+expect lv_rooms 10
+expect room 01
+expect prow 02
+expect px 00 18
+expect pdir 00
+expect hassword 01
+expect php 03 03
+expect gstate 00
+shot
+poke gstate 2
+poke pon 0
+wait 14
+screen
+expect level 02
+shot
+in A
+wait 1
+in -
+wait 3
+# level 3: THE BLADE HALL
+playing
+expect level 02
+expect theme 00
+expect lv_rooms 0f
+expect room 01
+expect prow 02
+expect px 00 18
+expect pdir 00
+expect hassword 01
+expect php 03 03
+expect gstate 00
+shot
+poke gstate 2
+poke pon 0
+wait 14
+screen
+expect level 03
+shot
+in A
+wait 1
+in -
+wait 3
+# level 4: THE CALIPH'S HALLS
+playing
+expect level 03
+expect theme 01
+expect lv_rooms 0f
+expect room 01
+expect prow 00
+expect px 00 18
+expect pdir 00
+expect hassword 01
+expect php 03 03
+expect gstate 00
+shot
+poke gstate 2
+poke pon 0
+wait 14
+screen
+expect level 04
+shot
+in A
+wait 1
+in -
+wait 3
+# level 5: THE GARDEN TERRACE
+playing
+expect level 04
+expect theme 01
+expect lv_rooms 0f
+expect room 0f
+expect prow 02
+expect px 00 78
+expect pdir 01
+expect hassword 01
+expect php 03 03
+expect gstate 00
+shot
+poke gstate 2
+poke pon 0
+wait 14
+screen
+expect level 05
+shot
+in A
+wait 1
+in -
+wait 3
+# level 6: THE TREASURY
+playing
+expect level 05
+expect theme 01
+expect lv_rooms 10
+expect room 01
+expect prow 02
+expect px 00 18
+expect pdir 00
+expect hassword 01
+expect php 03 03
+expect gstate 00
+shot
+poke gstate 2
+poke pon 0
+wait 14
+screen
+expect level 06
+shot
+in A
+wait 1
+in -
+wait 3
+# level 7: THE OLD CISTERN
+playing
+expect level 06
+expect theme 00
+expect lv_rooms 0f
+expect room 01
+expect prow 02
+expect px 00 18
+expect pdir 00
+expect hassword 01
+expect php 03 03
+expect gstate 00
+shot
+poke gstate 2
+poke pon 0
+wait 14
+screen
+expect level 07
+shot
+in A
+wait 1
+in -
+wait 3
+# level 8: THE BARRACKS
+playing
+expect level 07
+expect theme 01
+expect lv_rooms 0f
+expect room 01
+expect prow 02
+expect px 00 18
+expect pdir 00
+expect hassword 01
+expect php 03 03
+expect gstate 00
+shot
+poke gstate 2
+poke pon 0
+wait 14
+screen
+expect level 08
+shot
+in A
+wait 1
+in -
+wait 3
+# level 9: THE CATACOMBS
+playing
+expect level 08
+expect theme 00
+expect lv_rooms 10
+expect room 01
+expect prow 02
+expect px 00 18
+expect pdir 00
+expect hassword 01
+expect php 03 03
+expect gstate 00
+shot
+poke gstate 2
+poke pon 0
+wait 14
+screen
+expect level 09
+shot
+in A
+wait 1
+in -
+wait 3
+# level 10: THE TOWER STAIR
+playing
+expect level 09
+expect theme 02
+expect lv_rooms 0f
+expect room 0d
+expect prow 02
+expect px 00 18
+expect pdir 00
+expect hassword 01
+expect php 03 03
+expect gstate 00
+shot
+poke gstate 2
+poke pon 0
+wait 14
+screen
+expect level 0a
+shot
+in A
+wait 1
+in -
+wait 3
+# level 11: AZHDAR'S WORKSHOP
+playing
+expect level 0a
+expect theme 02
+expect lv_rooms 10
+expect room 01
+expect prow 02
+expect px 00 18
+expect pdir 00
+expect hassword 01
+expect php 03 03
+expect gstate 00
+shot
+poke gstate 2
+poke pon 0
+wait 14
+screen
+expect level 0b
+shot
+in A
+wait 1
+in -
+wait 3
+# level 12: THE MOONLIT SPIRE
+playing
+expect level 0b
+expect theme 02
+expect lv_rooms 0f
+expect room 0f
+expect prow 02
+expect px 00 78
+expect pdir 01
+expect hassword 01
+expect php 03 03
+expect gstate 00
+shot
+poke gstate 2
+poke pon 0
+wait 14
+# the end: two pages, then the title
+screen
+shot
+in A
+wait 1
+in -
+wait 3
+shot
+in A
+wait 1
+in -
+wait 3
+screen
+expect theme 01
+shot

@@ -1,0 +1,54 @@
+# the sound, recorded through the cassette output (run with --tape=...):
+# footsteps, a jump, the wall bump; then the fight in room 8
+poke PIA1CA 0x3C
+wait 10
+in R
+wait 12
+in -
+wait 10
+in RJ
+wait 3
+in -
+wait 25
+in L
+wait 30
+in -
+wait 10
+peek idle 2
+# the fight (as guard.txt)
+poke hassword 1
+poke room 8
+poke newroom 1
+poke prow 2
+poke py+1 92
+poke px+1 120
+poke pdir 1
+wait 31
+in L
+wait 3
+in -
+wait 1
+in A
+wait 1
+in -
+wait 6
+peek idle 2
+in L
+wait 3
+in -
+wait 1
+in A
+wait 1
+in -
+wait 6
+peek idle 2
+in L
+wait 3
+in -
+wait 1
+in A
+wait 1
+in -
+wait 30
+expect gch+13 00
+poke PIA1CA 0x34

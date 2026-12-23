@@ -1,0 +1,46 @@
+# level 1, room 2, row 2, column 3: jump up and grab the ledge of row 1,
+# climb up, climb back down, let go
+wait 4
+poke room 2
+poke newroom 1
+poke px 0
+poke px+1 56
+wait 2
+in U
+wait 1
+in -
+wait 5
+shot
+wait 3
+expect pact 05
+expect px 00 3c
+expect py 00 55
+shot
+in U
+wait 1
+in -
+wait 14
+expect pact 00
+expect prow 01
+expect px 00 45
+expect py 00 3c
+shot
+in D
+wait 1
+in -
+wait 14
+expect pact 05
+expect prow 02
+expect px 00 3c
+expect py 00 55
+shot
+in D
+wait 1
+in -
+wait 12
+expect pact 00
+expect prow 02
+expect px 00 3a
+expect py 00 5c
+expect php 03
+shot

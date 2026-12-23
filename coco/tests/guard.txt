@@ -1,0 +1,175 @@
+# level 1, room 8: the guard (skill 0: never blocks) at tile 22, facing
+# right.  The prince, with the sword, comes in on its right
+wait 4
+poke msgtmr 1
+poke hassword 1
+poke room 8
+poke newroom 1
+poke prow 2
+poke py+1 92
+poke px+1 120
+poke pdir 1
+wait 1
+expect gch 00 28 00 5c 00 .. .. 32 08 02 00 00 00 03 03 00 01
+shot
+# it comes on; within 64 px the prince draws the sword
+wait 30
+expect gch+1 4a
+expect px+1 78
+expect pact 08
+shot
+# step in (LEFT) and thrust (SPACE), again and again: down it goes
+in L
+wait 3
+in -
+wait 1
+in A
+wait 1
+in -
+wait 6
+expect gch+13 02
+expect php 03
+# (the status line, on both buffers: the prince's points full, the guard's
+# third one hollow)
+expect SCR0+225 2a
+expect SCR1+225 2a
+expect SCR0+250 03 30 3f
+expect SCR1+250 03 30 3f
+in L
+wait 3
+in -
+wait 1
+in A
+wait 1
+in -
+wait 6
+expect gch+13 01
+expect php 03
+in L
+wait 3
+in -
+wait 1
+in A
+wait 1
+in -
+wait 6
+expect gch+13 00
+expect php 03
+shot
+in L
+wait 3
+in -
+wait 1
+in A
+wait 1
+in -
+wait 6
+expect gch+13 00
+expect php 03
+in L
+wait 3
+in -
+wait 1
+in A
+wait 1
+in -
+wait 6
+expect gch+13 00
+expect php 03
+in L
+wait 3
+in -
+wait 1
+in A
+wait 1
+in -
+wait 6
+expect gch+13 00
+expect php 03
+in L
+wait 3
+in -
+wait 1
+in A
+wait 1
+in -
+wait 6
+expect gch+13 00
+expect php 03
+expect gch+8 0c
+shot
+wait 40
+expect gch+16 00
+expect gdead+8 01
+shot
+# the room again: no guard any more
+poke room 9
+poke newroom 1
+wait 2
+poke room 8
+poke newroom 1
+wait 2
+expect gch+16 00
+# the level again (the prince stays dead after a fight he lost): without
+# the sword the prince dies at the first thrust
+poke gstate 1
+poke gstmr 30
+in A
+wait 1
+in -
+wait 2
+poke hassword 0
+poke room 8
+poke newroom 1
+poke prow 2
+poke py+1 92
+poke px+1 100
+poke pdir 1
+wait 60
+expect php 00
+expect pact 0c
+expect gstate 01
+shot
+# with it: the guard winds up a thrust at tick 38 (see the waits) and it
+# lands at tick 43; UP at tick 41 blocks it (UP must come late in the
+# wind-up, as on the Intellivision)
+poke gstate 1
+poke gstmr 30
+in A
+wait 1
+in -
+wait 2
+poke hassword 1
+poke room 8
+poke newroom 1
+poke prow 2
+poke py+1 92
+poke px+1 100
+poke pdir 1
+wait 20
+expect pact 08
+wait 20
+in U
+wait 1
+in -
+wait 1
+shot
+wait 4
+expect php 03
+expect gch+8 08
+# the prince on its left: the guard turns round (drawn mirrored)
+poke gstate 1
+poke gstmr 30
+in A
+wait 1
+in -
+wait 2
+poke room 8
+poke newroom 1
+poke prow 2
+poke py+1 92
+poke px+1 8
+poke pdir 0
+wait 16
+expect gch+4 01
+shot
