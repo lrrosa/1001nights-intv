@@ -2,11 +2,13 @@
 
 An original cinematic platformer for the **Mattel Intellivision**, written in
 CP1610 assembly: 12 levels of dungeons and palaces, guards, swords, traps,
-gates and pressure plates. It comes with a visual **level editor** (in the
-browser) and an **MCP** server so AI agents can make levels too.
+gates and pressure plates. The whole game also runs on the **TRS-80 Color
+Computer 1 and 2**, in 6809 assembly. It comes with a visual **level editor**
+(in the browser) and an **MCP** server so AI agents can make levels too.
 
 <p>
-<img src="docs/title.png" alt="Title screen" width="400">
+<img src="docs/title.png" alt="Title screen on the Intellivision" width="400">
+<img src="docs/coco.png" alt="A fight on the Color Computer" width="333">
 </p>
 
 ![Level editor](docs/editor.png)
@@ -20,6 +22,12 @@ free system ROMs and a bundled Python: unzip it and open `play` or `editor`
 (see `README.txt` in the package). The ROM is there on its own too, for other
 emulators and flash carts.
 
+For the **Color Computer 1 and 2** (64K), the same page has the game as a disk
+(`.dsk`: `LOADM"NIGHTS":EXEC`), a cassette (`.cas`: `CLOADM:EXEC`) and a
+program that emulators such as XRoar can run (`.bin`). It has been tested in
+XRoar only, not on a real machine yet. Keys and details:
+[coco/README.md](coco/README.md).
+
 Controls in jzIntv: arrow keys move, Shift jumps, Ctrl or Alt is the action
 button (sword; with an arrow key, a careful step), number keys pause, F9
 toggles full screen, F1 quits.
@@ -29,6 +37,7 @@ toggles full screen, F1 quits.
 | Folder | Contents |
 |---|---|
 | `src/` | Game source (CP1610 assembly, `main.asm`) |
+| `coco/` | The Color Computer version (6809 assembly), its tools and tests; see [coco/README.md](coco/README.md) |
 | `levels/` | The game's 12 levels, as text |
 | `mylevels/` | Levels made in the editor; `level-1.txt` is a **demo level** to learn from |
 | `editor/` | Level editor (web + MCP); see [editor/README.md](editor/README.md) |
@@ -65,8 +74,8 @@ find. It also draws, tests and builds levels for the
 ## Making a release
 
 Push a tag `v*` (for example `v1.1.0`). `.github/workflows/release.yml` builds
-jzIntv on each system, puts the packages together with `packaging/` and makes
-a draft release to check and publish.
+jzIntv on each system, puts the packages together with `packaging/`, builds
+the CoCo version and makes a draft release to check and publish.
 
 ## License
 

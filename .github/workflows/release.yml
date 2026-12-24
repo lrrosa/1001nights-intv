@@ -1,5 +1,6 @@
 # Release packages: jzIntv built from source for each system, the game ROM,
-# the level editor and a Python with Pillow, in one archive per system.
+# the level editor and a Python with Pillow, in one archive per system; and
+# the CoCo version, as a disk, a cassette and a program file.
 # A tag v* makes a draft GitHub release with all of them; a manual run
 # (Actions > release > Run workflow) only keeps them as workflow artifacts.
 name: release
@@ -17,8 +18,47 @@ env:
   JZINTV_COMMIT: b6e916ced0d5f8e59e38fc0bbf98542248908d9d
   PBS_TAG: '20261026'          # astral-sh/python-build-standalone release
   PY_VERSION: '3.12.16'
+  ASM6809_VERSION: '2.17'      # https://www.6809.org.uk/asm6809/
+  ASM6809_SHA256: a6d36dd29cb3b26505c46595c1f0f1c4d7e66d3838f6347ce33ce27f4b35cffa
 
 jobs:
+  coco:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V=${GITHUB_REF#refs/tags/}; else V=dev-${GITHUB_SHA::7}; fi
+          echo "VERSION=$V" >> "$GITHUB_ENV"
+
+      - name: Build asm6809
+        run: |
+          curl -fsSL -o asm6809.tar.gz "https://www.6809.org.uk/asm6809/dl/asm6809-$ASM6809_VERSION.tar.gz"
+          echo "$ASM6809_SHA256  asm6809.tar.gz" | sha256sum -c -
+          tar -xzf asm6809.tar.gz
+          cd "asm6809-$ASM6809_VERSION"
+          ./configure --prefix="$GITHUB_WORKSPACE/asm6809"
+          make install
+
+      - name: Build the CoCo version
+        run: |
+          python -m pip install pillow
+          ASM6809="$GITHUB_WORKSPACE/asm6809/bin/asm6809" sh coco/build.sh
+          mkdir dist
+          for x in dsk cas bin; do cp "coco/build/nights.$x" "dist/1001nights-$VERSION-coco.$x"; done
+          sha256sum dist/*
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-coco
+          path: dist/
+          if-no-files-found: error
+
   package:
     name: ${{ matrix.os }}-${{ matrix.arch }}
     strategy:
@@ -93,7 +133,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: package
+    needs: [package, coco]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
@@ -107,5 +147,5 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "1001 Nights Adventure $TAG" \
-            --notes "Packages for Windows, Linux and macOS: the game, the level editor, jzIntv and a Python." \
-            dist/*.zip dist/*.tar.gz "dist/1001nights-$TAG.rom"
+            --notes "Packages for Windows, Linux and macOS: the game, the level editor, jzIntv and a Python. The CoCo version: a disk, a cassette and a program file." \
+            dist/*.zip dist/*.tar.gz "dist/1001nights-$TAG.rom" "dist/1001nights-$TAG"-coco.*

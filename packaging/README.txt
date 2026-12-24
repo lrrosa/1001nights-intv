@@ -23,6 +23,10 @@ PLAY
   1001nights.rom also runs in other Intellivision emulators and on flash
   carts.
 
+  The game exists for the TRS-80 Color Computer 1 and 2 (64K) too: a disk,
+  a cassette and a program file on the release page. How to load them, and
+  the keys: 1001nights/coco/README.md
+
 
 LEVEL EDITOR
 ------------
@@ -33,6 +37,8 @@ LEVEL EDITOR
   The editor opens in your web browser (http://127.0.0.1:8611/). Close the
   terminal window (or press Ctrl+C) to stop it. Open the level "LEVEL 1"
   (1001nights/mylevels/level-1.txt) for a complete demo level.
+  Levels work on the Color Computer as well; to build and test them for it
+  you also need asm6809 and XRoar, which are not in this package.
   Manual: 1001nights/editor/README.md
 
 
