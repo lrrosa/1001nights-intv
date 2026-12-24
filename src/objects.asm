@@ -352,8 +352,6 @@ SPIKE_NEAR: PROC
 TOUCH_TILES: PROC
         PSHR    R5
         MVI     CUR_ACT, R0
-        CMPI    #A_AIR, R0
-        BEQ     @@x
         CMPI    #A_FALL, R0
         BEQ     @@x
         CMPI    #A_HANG, R0
@@ -376,6 +374,9 @@ TOUCH_TILES: PROC
         MVI@    R1, R0
         MVO     R0, OBJT
         ANDI    #15, R0
+        MVI     CUR_ACT, R1         ; over it in a jump: only a blade reaches
+        CMPI    #A_AIR, R1          ; him there
+        BEQ     @@n4
         CMPI    #T_PLATE, R0
         BNEQ    @@n1
         CLRR    R1
@@ -425,7 +426,8 @@ TOUCH_TILES: PROC
 @@x:    PULR    R7
 
         ; hanging from a ledge: his weight is on the ledge tile (one row up,
-        ; one column towards where he faces) -- it presses a plate there
+        ; one column towards where he faces) -- it presses a plate there, and
+        ; when it was a loose floor that fell, he falls too
 @@hang: CALL    DIRSIGN
         MOVR    R0, R4
         MVI     CUR_X, R0
@@ -449,7 +451,11 @@ TOUCH_TILES: PROC
         BEQ     @@hp
         MVII    #1, R1
         CMPI    #T_DROP, R0
+        BEQ     @@hp
+        CALL    HASFLOOR
         BNEQ    @@x
+        CALL    LET_GO
+        PULR    R7
 @@hp:   CALL    PRESS_PLATE
         PULR    R7
         ENDP
@@ -545,14 +551,14 @@ LOOSE_FALL: PROC
         MOVR    R0, R1
         CLRR    R0
         MVO@    R0, R1
-        ; finish a slab that may still be falling
-        MVI     SLB_ON, R0
-        TSTR    R0
+        MVI     TMP8+0, R0
+        PSHR    R0
+@@fin:  MVI     SLB_ON, R0          ; a slab still falling: down with it at
+        TSTR    R0                  ; once (there is only one)
         BEQ     @@ns
-        CALL    SLAB_ERASE
-        CLRR    R0
-        MVO     R0, SLB_ON
-@@ns:   MVI     TMP8+0, R0
+        CALL    SLAB_TICK
+        B       @@fin
+@@ns:   PULR    R0
         PSHR    R0
         CALL    RENDER_TILE
         PULR    R0
@@ -659,6 +665,8 @@ SLAB_TICK: PROC
         PULR    R0
         BEQ     @@draw
         ; landed
+        CLRR    R1
+        MVO     R1, SLB_ON
         CMPI    #T_FLOOR, R0
         BEQ     @@deb
         CMPI    #T_DEBRIS, R0
@@ -676,9 +684,13 @@ SLAB_TICK: PROC
         MVO@    R3, R1
         MVI     TMP8+0, R0
         CALL    RENDER_TILE
-@@land: CLRR    R0
-        MVO     R0, SLB_ON
-        MVII    #S_CRASH, R0
+        MVI     SLB_COL, R0         ; the floor on its right may have had a
+        CMPI    #9, R0              ; plate's seam
+        BEQ     @@land
+        MVI     TMP8+0, R0
+        INCR    R0
+        CALL    RENDER_TILE
+@@land: MVII    #S_CRASH, R0
         CALL    SFX_PLAY
         ; did it hit the player?
         MVI     SLB_CR, R0

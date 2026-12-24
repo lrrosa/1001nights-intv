@@ -382,7 +382,10 @@ GETTILE: PROC
         SUBI    #10, R3
         TSTR    R1
         BEQ     @@wall
-@@c2:   TSTR    R2
+@@c2:   CMPI    #128, R2            ; a row kept in 8-bit RAM: 255 is -1
+        BLT     @@c3
+        SUBI    #256, R2
+@@c3:   TSTR    R2
         BPL     @@r1
         MVII    #2, R0
         CALL    ROOMLINK
@@ -599,10 +602,25 @@ RENDER_TILE: PROC
         CALL    DRAW_TILE
         PULR    R3
         PULR    R2
+        PSHR    R2
+        PSHR    R3
         TSTR    R3
-        BEQ     @@x
+        BEQ     @@s
         DECR    R3
         CALL    DRAW_SPILL          ; spill from the left neighbour
+@@s:    PULR    R3
+        PULR    R2
+        ; the falling slab over this tile: what it covers is new now
+        MVI     SLB_ON, R0
+        TSTR    R0
+        BEQ     @@x
+        CMP     SLB_COL, R3
+        BNEQ    @@x
+        MVI     SLB_CR, R0
+        SLR     R0, 2
+        CMPR    R0, R2
+        BNEQ    @@x
+        CALL    SLAB_DRAW
 @@x:    PULR    R7
         ENDP
 
@@ -913,8 +931,7 @@ DT_PLATE: PROC
         MVII    #1, R2
         CALL    CARDC
         MVII    #C_PLATE_RS, R0
-        ; first card of the right neighbour, when it is plain floor (other
-        ; tiles get the seam from DRAW_BAND when the room is drawn)
+        ; first card of the right neighbour, when its floor is DRAW_BAND's
 @@nb:   MVI     TMP8+4, R1
         CMPI    #9, R1
         BGE     @@x
@@ -922,16 +939,26 @@ DT_PLATE: PROC
         ADDI    #ROOMT + 1, R1
         MVI@    R1, R1
         ANDI    #15, R1
-        CMPI    #T_FLOOR, R1
+        ADDI    #SEAMTAB, R1
+        MVI@    R1, R1
+        TSTR    R1
+        BEQ     @@x
+        CMPI    #1, R1
         BEQ     @@nf
-        CMPI    #T_BONES, R1
-        BNEQ    @@x
+        MVI     TMP8+6, R1          ; another plate: when it is down too
+        ADDI    #TANIM + 1, R1
+        MVI@    R1, R1
+        TSTR    R1
+        BEQ     @@x
 @@nf:   MVII    #3, R1
         MVII    #2, R2
         MVII    #COL_FLOOR, R3
         CALL    CARDC
 @@x:    PULR    R7
         ENDP
+
+; tiles whose floor DRAW_BAND draws (2: a plate, while it is down)
+SEAMTAB: DECLE  0, 1, 0, 0, 0, 1, 1, 2, 2, 1, 1, 1, 1, 0, 1, 0
 
 DT_POTION: PROC
         CALL    DRAW_BAND
@@ -1063,6 +1090,8 @@ DRAW_BAND: PROC
         BEQ     @@pl
         CMPI    #T_DROP, R1
         BEQ     @@pl
+        CMPI    #T_WALL, R1         ; a wall: the floor starts at its shadow
+        BEQ     @@m                 ; (no slanted end, no gap)
         ADDI    #BANDTAB, R1
         MVI@    R1, R1
         TSTR    R1
@@ -1218,7 +1247,7 @@ DRAW_SPILL: PROC
         ANDI    #63, R0
         CMPI    #C_DECO_A, R0
         BEQ     @@f
-        CMPI    #C_DECO_B, R0
+        CMPI    #C_DECO_C, R0
 @@f:    PULR    R7
         ENDP
 

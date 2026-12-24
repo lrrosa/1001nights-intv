@@ -1,4 +1,5 @@
-# P stops everything: the prince, the clock, traps; P, SPACE or SHIFT go on
+# P stops everything: the prince, the clock, traps; P, SPACE or SHIFT go on,
+# once they are let go
 wait 4
 in R
 wait 4
@@ -16,7 +17,9 @@ expect paused 01
 expect16 secleft 3600
 in PR
 wait 1
+expect paused 02
 in R
+wait 1
 expect paused 00
 wait 4
 expect px 00 43
@@ -28,10 +31,71 @@ in -
 wait 3
 expect paused 01
 in A
-wait 1
+wait 6
+expect paused 02
 in -
+wait 1
 expect paused 00
 expect pact 00
 wait 3
 expect pact 00
+shot
+# SHIFT, held for a while: he does not jump
+in P
+wait 1
+in -
+wait 3
+in J
+wait 6
+expect pact 00
+in -
+wait 1
+expect paused 00
+wait 5
+expect pact 00
+expect py 00 5c
+# a message on show comes back after the pause
+poke16 secleft 3301
+until msgnum 55 25
+wait 3
+in P
+wait 1
+in -
+wait 40
+expect16 msgptr MSG_PAUSED
+in P
+wait 1
+in -
+wait 1
+expect paused 00
+expect16 msgptr MSG_MINS
+expect msgnum 37
+shot
+# dead: the prompt stays when the minutes change, and comes back too
+poke php 0
+poke pact 12
+poke16 pseq SEQ_DIE
+wait 40
+expect16 msgptr MSG_CONT
+poke16 secleft 3001
+wait 25
+expect16 secleft 3000
+expect16 msgptr MSG_CONT
+in P
+wait 1
+in -
+wait 5
+expect16 msgptr MSG_PAUSED
+in P
+wait 1
+in -
+wait 2
+expect16 msgptr MSG_CONT
+expect gstate 01
+in A
+wait 1
+in -
+wait 2
+expect gstate 00
+expect php 03
 shot

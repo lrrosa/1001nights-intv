@@ -17,7 +17,10 @@ clkf    equ     $0289           ; the field counter then
 msgtmr  equ     $028A           ; ticks a message stays, 0 none
 msgptr  equ     $028B           ; (2)
 msgnum  equ     $028D           ; the number before it, $FF none
-paused  equ     $028E
+paused  equ     $028E           ; 1 stopped, 2 going on once the key is let go
+savtmr  equ     $02B5           ; the message on show when he stopped the game:
+savptr  equ     $02B6           ;   msgtmr, msgptr (2), msgnum
+savnum  equ     $02B8
 swapped equ     $02AD           ; blue and orange exchanged (swap_colours)
 dbg_level equ   $028F           ; the test runner's: this level (1...) at once
 
@@ -190,24 +193,43 @@ dead_tick
         sta     level
         jmp     level_begin
 
-;; pause_tick -- P stops the game; P, SPACE or SHIFT goes on
+;; pause_tick -- P stops the game; P, SPACE or SHIFT goes on, once it is let
+;; go (still held, it would make him jump or act at once).  A message that
+;; was on show comes back afterwards
 pause_tick
         lda     in_new
-        tst     paused
+        ldb     paused
         bne     1f
         bita    #K_PAUSE
         beq     9f
         inc     paused
+        lda     msgtmr
+        sta     savtmr
+        ldx     msgptr
+        stx     savptr
+        lda     msgnum
+        sta     savnum
         ldx     #MSG_PAUSED
         lda     #200
         jmp     show_msg_t
-1       bita    #K_PAUSE+K_JUMP+K_ACT
+1       decb
+        bne     3f
+        bita    #K_PAUSE+K_JUMP+K_ACT
         beq     2f
+        inc     paused
+3       lda     in_held
+        bita    #K_PAUSE+K_JUMP+K_ACT
+        bne     2f
         clr     paused
         clr     in_new
         lda     frames          ; (the clock stood still)
         sta     clkf
-        clr     msgtmr
+        lda     savnum
+        sta     msgnum
+        ldx     savptr
+        stx     msgptr
+        lda     savtmr
+        sta     msgtmr
         jmp     status_full
 2       lda     #200
         sta     msgtmr
@@ -242,6 +264,8 @@ clock_tick
         bsr     minutes
         cmpa    lastmin
         beq     9f
+        tst     gstate          ; dead: the prompt stays up (the level tells
+        bne     9f              ; the time when it starts again)
         sta     lastmin
         cmpa    #5
         bls     4f

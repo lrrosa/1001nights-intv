@@ -119,10 +119,14 @@ dp_on   lda     pframe
         sta     spr_rows
         leax    3,x
         stx     srcp
-        ; clip above line 0
+        ; clip above line 0.  At the left edge line 0 too: it starts up to 2
+        ; bytes before the buffer (SCR0: on the stack)
 3       ldd     tmp+4
+        bmi     31f
+        bne     4f
+        tst     spr_col
         bpl     4f
-        addd    #1
+31      addd    #1
         std     tmp+4
         ldx     srcp
         leax    6,x
@@ -130,8 +134,14 @@ dp_on   lda     pframe
         dec     spr_rows
         bne     3b
         rts
-        ; clip below line 191
-4       ldd     #192
+        ; clip below line 191.  At the right edge that one too: it goes on
+        ; past the buffer
+4       ldb     #192
+        lda     spr_col
+        cmpa    #29
+        blt     41f
+        decb
+41      clra
         subd    tmp+4
         bgt     5f
         rts

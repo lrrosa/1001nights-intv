@@ -57,6 +57,7 @@ SETGDEAD: PROC
 SPAWN_GUARD: PROC
         PSHR    R5
         CLRR    R0
+        MVO     R0, OFFGUARD
         MVO     R0, GU8 + O_ON
         MVII    #$FF, R0
         MVO     R0, GU8 + O_LASTFR
@@ -215,7 +216,13 @@ GUARD_AI: PROC
         DECR    R0
         MVO     R0, CUR_AIT
         PULR    R7
-@@act:  ; riposte right after a successful block
+@@act:  ; a wall or a closed gate between them: he only comes nearer
+        CALL    BARRED
+        BEQ     @@free
+        CMPI    #28, R1
+        BGT     @@adv
+        PULR    R7
+@@free: ; riposte right after a successful block
         MVI     GRIPO, R0
         TSTR    R0
         BEQ     @@nr
@@ -252,7 +259,7 @@ GUARD_AI: PROC
 @@np:   MVI     TMP8+6, R1
         CMPI    #28, R1
         BLE     @@nadv
-        ; advance (a roll per tick) if the floor ahead is safe
+@@adv:  ; advance (a roll per tick) if the floor ahead is safe
         CALL    DIRSIGN
         MOVR    R0, R1
         SLL     R0, 2
@@ -435,6 +442,8 @@ EVT_STRIKE: PROC
         BMI     @@x
         CMPI    #28, R1
         BGT     @@x
+        CALL    BARRED              ; not through a wall or a closed gate
+        BNEQ    @@x
         ; parried?
         MVI     TMP8+6, R0
         CMPI    #A_PARRY, R0

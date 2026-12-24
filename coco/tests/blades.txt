@@ -1,0 +1,43 @@
+level 3
+# level 3, room 2: blades at columns 3 (phase 0) and 6 of the floor.  A jump
+# over the first while it is shut: dead
+wait 4
+poke room 2
+poke newroom 1
+poke prow 2
+poke py+1 92
+poke px+1 36
+poke pdir 0
+poke slclk 23
+wait 1
+in RJ
+wait 2
+in -
+wait 6
+expect pact 0c
+expect php 00
+wait 12
+expect py 00 5c
+shot
+wait 12
+in A
+wait 1
+in -
+wait 2
+expect gstate 00
+# ... and while it is open: over it
+poke room 2
+poke newroom 1
+poke prow 2
+poke py+1 92
+poke px+1 36
+poke pdir 0
+poke slclk 2
+wait 1
+in RJ
+wait 2
+in -
+wait 14
+expect pact 00
+expect php 03
+shot

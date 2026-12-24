@@ -181,16 +181,25 @@ PC_HANG: PROC
         CALL    XCOL
         CALL    DIRSIGN
         ADDR    R0, R3
+        CMPI    #10, R3
+        BC      @@up                ; (one he cannot see does not count)
         MVI     CUR_ROW, R2
         DECR    R2
         CALL    GATE_CLOSED_AT
         BNEQ    @@x
-        MVII    #SEQ_CLIMBUP, R0
+@@up:   MVII    #SEQ_CLIMBUP, R0
         MVO     R0, CUR_SEQ
         PULR    R7
 @@nu:   ANDI    #K_DOWN, R2
         BEQ     @@x
-        CALL    DIRSIGN             ; let go: move away from the wall
+        CALL    LET_GO
+@@x:    PULR    R7
+        ENDP
+
+;; LET_GO -- hanging: off the ledge, 2 px away from the wall, and down
+LET_GO: PROC
+        PSHR    R5
+        CALL    DIRSIGN
         NEGR    R0
         SLL     R0, 1
         ADD     CUR_X, R0
@@ -198,7 +207,7 @@ PC_HANG: PROC
         CLRR    R0
         MVO     R0, CUR_VX
         CALL    START_FALL
-@@x:    PULR    R7
+        PULR    R7
         ENDP
 
 ;; ---- en garde ----
@@ -238,6 +247,7 @@ PC_FIGHT: PROC
 @@np:   MOVR    R2, R0
         ANDI    #K_DOWN, R0
         BEQ     @@nd
+        MVO     R0, OFFGUARD        ; (FIGHT_CHECK: it stays put away)
         MVII    #SEQ_SHEATHE, R0
         B       @@set
 @@nd:   PSHR    R3
@@ -256,8 +266,8 @@ PC_FIGHT: PROC
 @@x:    PULR    R7
         ENDP
 
-;; FOE_STATE -- is the other character a live foe in this row?
-;;   R0 = 1 yes / 0 no, R1 = other.x - x
+;; FOE_STATE -- is the other character a live foe in this row, with no wall
+;;   or closed gate between them?  R0 = 1 yes / 0 no, R1 = other.x - x
 FOE_STATE: PROC
         PSHR    R5
         CALL    OTHER8
@@ -289,13 +299,68 @@ FOE_STATE: PROC
         NEGR    R0
 @@p:    CMPI    #90, R0
         BGE     @@no
+        CALL    BARRED
+        BNEQ    @@no
         MVII    #1, R0
         PULR    R7
 @@no:   CLRR    R0
         PULR    R7
         ENDP
 
+;; BARRED -- is there a wall or a closed gate between the loaded character
+;;   and the other one, both in CUR_ROW?  Z clear if so.  Keeps R1-R4.
+;;   TMP16 = the left one's x, TMP16+2 = the right one's
+BARRED: PROC
+        PSHR    R5
+        PSHR    R1
+        PSHR    R2
+        PSHR    R3
+        CALL    OTHER16
+        MOVR    R0, R1
+        MVI@    R1, R1              ; the other's x
+        MVI     CUR_X, R0
+        CMPR    R0, R1
+        BGE     @@o
+        MOVR    R0, R2
+        MOVR    R1, R0
+        MOVR    R2, R1
+@@o:    MVO     R0, TMP16
+        MVO     R1, TMP16+2
+        CALL    XCOL
+        MVI     CUR_ROW, R2
+@@l:    MOVR    R3, R0              ; column by column, to the right one
+        SLL     R0, 2
+        SLL     R0, 2
+        CMP     TMP16+2, R0
+        BGT     @@no
+        CALL    TILEAT
+        CMPI    #T_WALL, R0
+        BEQ     @@yes
+        CALL    GATE_CLOSED_AT
+        BEQ     @@n
+        MOVR    R3, R0
+        SLL     R0, 2
+        SLL     R0, 2
+        ADDI    #11, R0             ; its bars: at or right of them is behind
+        CMP     TMP16, R0
+        BLE     @@n
+        CMP     TMP16+2, R0
+        BLE     @@yes
+@@n:    INCR    R3
+        B       @@l
+@@no:   CLRR    R0
+        B       @@x
+@@yes:  MVII    #1, R0
+@@x:    PULR    R3
+        PULR    R2
+        PULR    R1
+        TSTR    R0
+        PULR    R7
+        ENDP
+
 ;; FIGHT_CHECK -- standing/running player meets a guard: draw the sword.
+;;   Once he has put it away (OFFGUARD) he draws it again only for ACTION,
+;;   or for the next guard who comes near.
 ;;   R0 != 0 if the draw sequence started.
 FIGHT_CHECK: PROC
         PSHR    R5
@@ -304,15 +369,22 @@ FIGHT_CHECK: PROC
         BEQ     @@no
         CALL    FOE_STATE
         TSTR    R0
-        BEQ     @@no
+        BEQ     @@off
         MOVR    R1, R0
         TSTR    R0
         BPL     @@p
         NEGR    R0
 @@p:    CMPI    #64, R0
-        BGE     @@no
-        ; face the foe
+        BGE     @@off
+        MVI     OFFGUARD, R0
+        TSTR    R0
+        BEQ     @@face
+        MVI     IN_NEW, R0
+        ANDI    #K_ACTION, R0
+        BEQ     @@no
+@@face: ; face the foe
         CLRR    R0
+        MVO     R0, OFFGUARD
         TSTR    R1
         BPL     @@r
         MVII    #1, R0
@@ -321,6 +393,8 @@ FIGHT_CHECK: PROC
         MVO     R0, CUR_SEQ
         MVII    #1, R0
         PULR    R7
+@@off:  CLRR    R0                  ; nobody near
+        MVO     R0, OFFGUARD
 @@no:   CLRR    R0
         PULR    R7
         ENDP
@@ -441,7 +515,8 @@ PC_DOWN: PROC
         ENDP
 
 ;; CLIMBDN_SIDE -- R0 = side (+1 right / -1 left).  If that neighbour tile is
-;;   open, face away from it and start climbing down.  R0 != 0 if started.
+;;   open (and no closed gate in his own tile is in the way), face away from
+;;   it and start climbing down.  R0 != 0 if started.
 CLIMBDN_SIDE: PROC
         PSHR    R5
         MOVR    R0, R4              ; side
@@ -454,7 +529,21 @@ CLIMBDN_SIDE: PROC
         CALL    HASFLOOR
         PULR    R3
         BNEQ    @@no
+        CALL    GATE_CLOSED_AT
+        BEQ     @@ng
         MOVR    R3, R0
+        SLL     R0, 2
+        SLL     R0, 2
+        ADDI    #11, R0
+        SUB     CUR_X, R0           ; bars - x: > 0 when they are on his right
+        TSTR    R4
+        BMI     @@gl
+        TSTR    R0
+        BGT     @@no
+        B       @@ng
+@@gl:   TSTR    R0
+        BLE     @@no
+@@ng:   MOVR    R3, R0
         SLL     R0, 2
         SLL     R0, 2               ; 16c
         TSTR    R4

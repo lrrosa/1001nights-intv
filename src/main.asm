@@ -360,6 +360,9 @@ READ_INPUT: PROC
         MVI     CTRL_L, R1
         ANDR    R1, R0
         XORI    #$FF, R0                ; 1 = pressed
+        ANDI    #$FF, R0
+        MVI     IN_RAW, R2              ; the reading before this one
+        MVO     R0, IN_RAW
         MOVR    R0, R1
         ANDI    #$E0, R1                ; button / keypad bits
         BEQ     @@disc
@@ -387,7 +390,16 @@ READ_INPUT: PROC
         MVI@    R1, R0
         ADDR    R2, R0
         B       @@have
-@@kp:   MVO     R0, IN_KEY
+@@kp:   ; ... or one contact of a side button a moment before the other: a
+        ; keypad key reads the same twice, and holds one of the low bits too
+        CMPR    R2, R0
+        BEQ     @@kp2
+        MVI     IN_PREV, R0             ; not settled: as in the last frame
+        B       @@have
+@@kp2:  MOVR    R0, R1
+        ANDI    #$0F, R1
+        BEQ     @@disc
+        MVO     R0, IN_KEY
         MVII    #K_KEYPAD, R0
         B       @@have
 @@disc: ANDI    #$1F, R0

@@ -1,0 +1,32 @@
+# level 1, room 8: DOWN puts the sword away, and it stays away although the
+# guard is near, until SPACE
+wait 4
+poke msgtmr 1
+poke hassword 1
+poke room 8
+poke newroom 1
+poke prow 2
+poke py+1 92
+poke px+1 120
+poke pdir 1
+wait 24
+# (the guard waits)
+poke gait 100
+wait 6
+expect pact 08
+in D
+wait 2
+in -
+wait 12
+expect pact 00
+expect offguard 08
+shot
+wait 20
+expect pact 00
+in A
+wait 1
+in -
+wait 8
+expect pact 08
+expect offguard 00
+shot

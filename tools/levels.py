@@ -382,7 +382,9 @@ def preview(L, path):
     theme = ["dungeon", "palace", "dungeon"][L["theme"]]
     for (gx, gy), rn in L["pos"].items():
         rm = grid[gy][gx]
-        im = mockup.render_room([r.replace('-', '.') for r in rm], theme)
+        dn = grid[gy + 1][gx] if (gx, gy + 1) in L["pos"] else None
+        im = mockup.render_room([r.replace('-', '.') for r in rm], theme,
+                                below=dn[0].replace('-', '.') if dn else None)
         # draw actors as simple markers
         d = ImageDraw.Draw(im)
         for r in range(3):

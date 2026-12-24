@@ -238,19 +238,23 @@ DIRSIGN: PROC
         ENDP
 
 ;; GATE_CLOSED_AT -- R2 = row, R3 = col : Z clear if a gate there blocks
+;;   (-1 and 10: the edge of the room beside this one)
 GATE_CLOSED_AT: PROC
         PSHR    R5
         PSHR    R2
         PSHR    R3
-        CMPI    #10, R3
-        BC      @@no
         CMPI    #3, R2
         BC      @@no
-        CALL    RC2IDX
+        CMPI    #10, R3
+        BNC     @@in
+        MVI     ROOM, R1
+        CALL    GETTILE
+        B       @@t
+@@in:   CALL    RC2IDX
         ADDI    #ROOMT, R0
         MOVR    R0, R1
         MVI@    R1, R0
-        MOVR    R0, R1
+@@t:    MOVR    R0, R1
         ANDI    #15, R1
         CMPI    #T_GATE, R1
         BNEQ    @@no
@@ -338,12 +342,20 @@ BLOCKCHK: PROC
         MVO     R0, CUR_X
         B       @@hit
 @@lg:   ; closed gate g whose bars the leading edge x-4 has reached:
-        ; g = (x+1) >> 4 (first bars right of x-4)
+        ; g = (x+1) >> 4 (first bars right of x-4).  Out of the room on the
+        ; left: the gate in the last column there, before he steps into it
         MVI     CUR_X, R0
+        TSTR    R0
+        BMI     @@lc
         INCR    R0
-        CALL    XCOL
+@@lc:   CALL    XCOL
         MVI     CUR_ROW, R2
         CALL    GATE_CLOSED_AT
+        BEQ     @@none
+        INCR    R3                  ; a wall right behind the gate: no room
+        CALL    TILEAT              ; to stand there, so let him out
+        DECR    R3
+        CMPI    #T_WALL, R0
         BEQ     @@none
         MOVR    R3, R0
         SLL     R0, 2
@@ -433,7 +445,7 @@ CHAR_PHYSICS: PROC
         PSHR    R5
         MVI     CUR_ACT, R0
         CMPI    #A_DEAD, R0
-        BEQ     @@x
+        BEQ     @@dead
         CMPI    #A_FALL, R0
         BEQ     @@fall
         CMPI    #A_HANG, R0
@@ -483,8 +495,51 @@ CHAR_PHYSICS: PROC
         CALL    START_FALL
         B       @@x
 
+@@dead: CALL    DEAD_FALL
+        PULR    R7
 @@fall: CALL    DO_FALL
 @@x:    PULR    R7
+        ENDP
+
+;; DEAD_FALL -- a body that is in the air (killed in a jump, on a ledge, or
+;;   the floor under it fell) drops to the next floor below
+DEAD_FALL: PROC
+        PSHR    R5
+        CALL    @@rest
+        BNEQ    @@x
+        MVI     CUR_VY, R0
+        ADDI    #2, R0              ; as DO_FALL
+        CMPI    #11, R0
+        BLE     @@v
+        MVII    #11, R0
+@@v:    MVO     R0, CUR_VY
+        ADD     CUR_Y, R0
+        MVO     R0, CUR_Y
+        CALL    @@rest
+@@x:    PULR    R7
+
+; Z clear when it lies on a floor (put right onto its line).  At a floor
+; line with no floor: into the next row
+@@rest: PSHR    R5
+        MVI     CUR_ROW, R2
+        CALL    FLOORY
+        CMP     CUR_Y, R0           ; fy - y
+        BGT     @@air
+        PSHR    R0
+        CALL    FLOOR_UNDER
+        CALL    HASFLOOR
+        PULR    R0
+        BEQ     @@hole
+        MVO     R0, CUR_Y
+        CLRR    R0
+        MVO     R0, CUR_VY
+        INCR    R0
+        PULR    R7
+@@hole: MVI     CUR_ROW, R0
+        INCR    R0
+        MVO     R0, CUR_ROW
+@@air:  CLRR    R0
+        PULR    R7
         ENDP
 
 ;; ------------------------------------------------------------------------ ;;
@@ -500,9 +555,12 @@ DO_FALL: PROC
         MVI     CURID, R2
         TSTR    R2
         BNEQ    @@nf
-        MVI     FEATHER, R2
-        TSTR    R2
+        MVI     FEATHER, R2         ; float potion: slow, and the rows he
+        TSTR    R2                  ; floats down do not hurt
         BEQ     @@nf
+        MVI     CUR_ROW, R1
+        ADDI    #8, R1
+        MVO     R1, CUR_FALLR
         MVII    #2, R1
 @@nf:   CMPR    R1, R0
         BLE     @@vok
@@ -715,7 +773,11 @@ KILL_CUR: PROC
         MVO     R0, CUR_SEQ
         MVII    #A_DEAD, R0
         MVO     R0, CUR_ACT
-        MVII    #S_DIE, R0
+        MVI     CURID, R0           ; a guard does not come back
+        TSTR    R0
+        BEQ     @@p
+        CALL    SETGDEAD
+@@p:    MVII    #S_DIE, R0
         CALL    SFX_PLAY
         PULR    R7
         ENDP

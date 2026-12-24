@@ -32,6 +32,11 @@ VOID = -1
 # to spare for a human player.
 TIMED = 6 + 40 + 12 * 15
 MARGIN = 20
+# A loose floor can be knocked down from below only from inside its own room.
+# One over a standing place of the room below is a way up once it has fallen,
+# so the search remembers which of those are gone (the first MAX_GONE of a
+# level: each one can double the work; the others count as knocked down).
+MAX_GONE = 4
 if os.environ.get("TIMED"):
     TIMED = int(os.environ["TIMED"])
 
@@ -98,6 +103,8 @@ class World:
             if t == 'E':
                 self.exit_ids.add(gid)
         self.gate_falls = set()
+        self.tracked = frozenset()  # loose floors (R, C) of the MAX_GONE rule
+        self.gone = frozenset()     #   and those of them that have fallen
 
     def rc(self, rn, idx):
         for (gx, gy), n in self.pos.items():
@@ -117,6 +124,8 @@ class World:
         return self.tiles[rn - 1][(R % 3) * 10 + C % 10]
 
     def ty(self, R, C):
+        if (R, C) in self.gone:
+            return T.T_EMPTY
         t = self.raw(R, C)
         return VOID if t == VOID else t & 15
 
@@ -162,7 +171,8 @@ class World:
         return self.ty(R, C) == T.T_SPIKES
 
     def fall(self, R, C, how):
-        """falling down the empty column C from row R"""
+        """falling down the empty column C from row R: 2 rows cost a hit
+        point, 3 kill (a 'drop' hangs first, a row lower: one row more)"""
         if not self.open_(R, C):
             return
         before = set(self.gate_falls)
@@ -175,9 +185,7 @@ class World:
         if isinstance(r2, int) and not self.spikes(r2, C):
             k = r2 - R
             if k <= 2:
-                yield r2, C, 0, '%s%d' % (how, k)
-            elif k == 3:
-                yield r2, C, 1, '%s%d' % (how, k)
+                yield r2, C, (0 if k == 1 else 1), '%s%d' % (how, k)
 
     def moves(self, R, C):
         """yield (R2, C2, damage, how).  Landing on spikes (jump or fall)
@@ -219,8 +227,10 @@ class World:
                     elif k == 3:
                         yield r2, C + d, 1, 'drop3'
             # climb up onto a ledge (a loose floor overhead can be knocked
-            # down by jumping up first)
-            if (self.open_(R - 1, C) or self.ty(R - 1, C) == T.T_LOOSE)                     and self.stand(R - 1, C + d):
+            # down by jumping up first, but not one of the room above)
+            if (self.open_(R - 1, C) or (self.ty(R - 1, C) == T.T_LOOSE and
+                                         (R - 1, C) not in self.tracked)) \
+                    and self.stand(R - 1, C + d):
                 yield R - 1, C + d, 0, 'climb'
         # through a loose floor
         if self.ty(R, C) == T.T_LOOSE:
@@ -275,13 +285,21 @@ def analyze(L, num):
         if gid not in w.exit_ids and w.ty(R - 1, C) == T.T_EMPTY:
             problems.append(("gate %X at %s can be jumped over from above (put a wall there)"
                              % (gid, where((R, C))), [(R, C), (R - 1, C)]))
-    # ---- state search: (place, gates open right now).  Gates 8-F and exit
+    # ---- state search: (place, gates open right now, tracked loose floors
+    # fallen so far).  Gates 8-F and exit
     # doors stay open once raised; a drop plate slams its gate; gates 0-7
     # open only for a while, so a raise plate gives a timed run of
     # TIMED ticks with its gate open (and the gate is shut afterwards).
     S0 = frozenset(g for g, (rn_, i_, op, t_) in L["gates"].items() if op)
     perm = lambda g: g >= 8 or g in w.exit_ids
     exits = [p for p, gid in w.gates.items() if gid in w.exit_ids]
+    w.tracked = frozenset([(R, C) for R in range(2, w.H, 3) for C in range(w.W)
+                           if w.ty(R, C) == T.T_LOOSE and w.floor(R + 1, C)
+                           and (w.floor(R, C - 1) or w.floor(R, C + 1))][:MAX_GONE])
+
+    def left(p, B):
+        """the fallen floors B once p is left: one stood on falls"""
+        return B | {p} if p in w.tracked else B
 
     def set_open(S):
         for g in w.gate_open:
@@ -302,33 +320,42 @@ def analyze(L, num):
             return S | {g} if perm(g) else S - {g}
         return S if perm(g) else S - {g}
 
+    known = {}
+
+    def ways(p, S, B):
+        """the moves from p with the gates S open and the floors B fallen"""
+        k = p, S, B
+        if k not in known:
+            set_open(S)
+            w.gone = B
+            known[k] = [((R2, C2), how) for R2, C2, dmg, how in w.moves(*p) if dmg < 9]
+        return known[k]
+
     def edges(st):
-        p, S = st
-        set_open(S)
-        out = [(q, enter(q, S)) for R2, C2, dmg, how in list(w.moves(*p))
-               if dmg < 9 for q in [(R2, C2)]]
+        p, S, B = st
+        out = [(q, enter(q, S), left(p, B)) for q, how in ways(p, S, B)]
         e = event(p)
         if e and e[0] == T.T_PLATE and not perm(e[1]):
             g = e[1]
-            set_open(S | {g})
+            S1 = S | {g}
             gpos = [q for q, i in w.gates.items() if i == g]
             # cheapest time to each place while the gate is up
-            dist = {p: 0}
-            hq = [(0, p)]
+            dist = {(p, B): 0}
+            hq = [(0, p, B)]
             while hq:
-                da, a = heapq.heappop(hq)
-                if da > dist[a] or (a != p and event(a)):
+                da, a, Ba = heapq.heappop(hq)
+                if da > dist[a, Ba] or (a != p and event(a)):
                     continue
-                for R2, C2, dmg, how in list(w.moves(*a)):
-                    q = (R2, C2)
+                for q, how in ways(a, S1, Ba):
+                    q = q, left(a, Ba)
                     dq_ = da + move_cost(how)
-                    if dmg < 9 and dq_ <= TIMED - MARGIN and dq_ < dist.get(q, 1 << 30):
+                    if dq_ <= TIMED - MARGIN and dq_ < dist.get(q, 1 << 30):
                         dist[q] = dq_
-                        heapq.heappush(hq, (dq_, q))
-            out += [(q, enter(q, S - {g})) for q in dist if q != p and q not in gpos]
+                        heapq.heappush(hq, (dq_,) + q)
+            out += [(q, enter(q, S - {g}), Bq) for q, Bq in dist if q != p and q not in gpos]
         return out
 
-    st0 = (start, S0)
+    st0 = (start, S0, frozenset())
     graph = {}
     q = deque([st0])
     graph[st0] = None
@@ -339,14 +366,15 @@ def analyze(L, num):
             if nx not in graph:
                 graph[nx] = None
                 q.append(nx)
+    w.gone = w.tracked = frozenset()    # (below: any of them may have fallen)
     goal = [st for st in graph if st[0] in exits and w.gates[st[0]] in st[1]]
     ok = bool(goal)
     seen = {}
-    for p, S in graph:
+    for p, S, B in graph:
         seen[p] = 0
     # gates that can be opened at some point (for the reports below)
     U = set(S0)
-    for p, S in graph:
+    for p, S, B in graph:
         U |= S
         e = event(p)
         if e and e[0] == T.T_PLATE:

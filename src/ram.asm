@@ -162,6 +162,8 @@ VAR8    PAUSED,   1
 VAR8    OBJIDX,   1     ; object loop index
 VAR8    OBJT,     1     ; object loop tile
 VAR8    MSGNUM,   1     ; number shown before the message ($FF none)
+VAR8    OFFGUARD, 1     ; he put the sword away (DOWN): only ACTION draws it
+VAR8    IN_RAW,   1     ; the hand controllers' last reading (READ_INPUT)
 VAR16   MSGPTR,   1     ; current status message
 
 STACK       EQU     _B16

@@ -1,0 +1,30 @@
+# the float potion: a fall of 2 rows (level 1, room 6 into room 11) costs a
+# hit point...
+wait 4
+poke room 6
+poke newroom 1
+poke prow 1
+poke py+1 60
+poke px+1 56
+wait 21
+expect room 0b
+expect prow 00
+expect php 02
+# ... and nothing while he floats: slower, and he lands softly
+poke room 6
+poke newroom 1
+poke prow 1
+poke py+1 60
+poke px+1 56
+poke feather 120
+wait 21
+expect pact 07
+expect pvy 02
+shot
+wait 20
+expect room 0b
+expect prow 00
+expect py 00 1c
+expect pact 00
+expect php 02
+shot

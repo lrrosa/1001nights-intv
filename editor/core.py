@@ -116,8 +116,9 @@ RULES AND LIMITS
     gates 8-F stay open once raised; a drop plate shuts its gate
   * moves: walk/run, standing jump over 1 gap, running jump over 2 gaps
     (from the prince's own tile: no run-up needed), climb up onto a ledge (the tile above must be
-    empty), hang and drop, fall 1 row safely, 2 rows hurt, 3 rows hurt a
-    lot, more kills
+    empty; a loose floor there can be knocked down first, but not one of the
+    room above), hang and drop, fall 1 row safely, 2 rows hurt, 3 or more
+    kill (hanging first saves a row); a shut blade kills in a jump too
   * the checker reports: exit unreachable, soft-locks (places from where
     the exit can no longer be reached), loose floors that strand the
     player, gates that can be jumped over (put a wall above them), blades
@@ -835,7 +836,10 @@ def render_png(level=None, model=None, text=None, scale=2):
     for (gx, gy), rn in pos.items():
         rm = ["".join(rows[gy * 3 + j][gx * 10:gx * 10 + 10]).replace("-", ".") for j in range(3)]
         safe = ["".join(t + (m_ if m_ not in "b" else ".") for t, m_ in zip(r[0::2], r[1::2])) for r in rm]
-        im = mockup.render_room(safe, th)
+        below = None
+        if (gx, gy + 1) in pos:
+            below = "".join(rows[gy * 3 + 3][gx * 10:gx * 10 + 10]).replace("-", ".")
+        im = mockup.render_room(safe, th, below=below)
         d = ImageDraw.Draw(im)
         for r in range(3):
             for c in range(10):

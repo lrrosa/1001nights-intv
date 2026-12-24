@@ -99,6 +99,7 @@ feather equ     $BF             ; float potion: ticks left
 hassword equ    $C0
 maxshown equ    $C1             ; hearts drawn in the status line
 rtiles  equ     $C2             ; this room's ROOM_TILES (2)
+offguard equ    $C4             ; he put the sword away (DOWN): only SPACE draws it
 slb_on  equ     $C6             ; a slab is falling
 slb_col equ     $C7             ; its tile column
 slb_cr  equ     $C8             ; its card row

@@ -1,0 +1,26 @@
+# a body does not stay in the air.  Room 8, killed at the top of a jump:
+# down to the floor
+wait 4
+poke room 8
+poke newroom 1
+poke gdead+8 1
+poke prow 2
+poke py+1 92
+poke px+1 88
+wait 2
+in RJ
+wait 2
+in -
+wait 4
+expect pact 06
+poke pact 12
+poke16 pseq SEQ_DIE
+poke php 0
+wait 1
+shot
+wait 12
+expect pact 0c
+expect prow 02
+expect py 00 5c
+expect gstate 01
+shot

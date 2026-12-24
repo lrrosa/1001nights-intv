@@ -27,6 +27,7 @@ pledge  equ     ptmp+14         ; (2) ledge line
 pfy     equ     ptmp+16         ; (2) floor line
 ptarget equ     ptmp+18         ; (2) careful step, gate bars
 bmove   equ     ptmp+20         ; blockchk: this tick's move
+bcol    equ     ptmp+21         ; barred: column looked at
 
 ;; tick_player -- PLAYER_CONTROL, SEQ_STEP, CHAR_PHYSICS, TOUCH_TILES,
 ;; PLAYER_ROOMCHK
@@ -72,6 +73,18 @@ xcol    asra
         rorb
         rts
 
+;; colx -- B = column (signed) -> D = its left edge, 16 * column
+colx    sex
+        lslb
+        rola
+        lslb
+        rola
+        lslb
+        rola
+        lslb
+        rola
+        rts
+
 ;; floory -- A = row (signed) -> D = feet line 32 * row + FLOOR_OFS
 floory  tfr     a,b
         sex
@@ -91,7 +104,12 @@ floory  tfr     a,b
 ;; tileat -- A = row, B = column (signed) -> A = tile type.  Outside the
 ;; room: the linked room's tile; walls left, right and above where there is
 ;; none, nothing below (a bottomless pit).  As room.asm GETTILE.
-tileat  pshs    b,x
+tileat  bsr     tilebyte
+        anda    #15
+        rts
+;; tilebyte -- the same -> A = the whole byte, type and modifier
+tilebyte
+        pshs    b,x
         sta     ttrow
         stb     ttcol
         lda     room
@@ -138,7 +156,6 @@ tileat  pshs    b,x
         addb    ttcol
         abx
         lda     ,x
-        anda    #15
         puls    b,x,pc
 twall   lda     #T_WALL
         puls    b,x,pc
@@ -285,16 +302,21 @@ pc_hang lda     in_held
         stb     pcol
         jsr     dirsign
         addb    pcol
+        cmpb    #10
+        bhs     3f              ; (one he cannot see does not count)
         lda     prow
         deca
         jsr     gate_closed_at
         bne     2f
-        ldx     #SEQ_CLIMBUP
+3       ldx     #SEQ_CLIMBUP
         stx     pseq
         rts
 1       bita    #K_DOWN
-        beq     2f
-        jsr     dirsign         ; away from the wall
+        bne     let_go
+2       rts
+
+;; let_go -- hanging: off the ledge, 2 px away from the wall, and down
+let_go  jsr     dirsign
         negb
         lslb
         sex
@@ -302,7 +324,6 @@ pc_hang lda     in_held
         std     px
         clr     pvx
         jmp     start_fall
-2       rts
 
 ;; DOWN while standing: climb down an edge behind, else in front, else
 ;; crouch
@@ -317,8 +338,9 @@ pc_down jsr     dirsign
         stx     pseq
 1       rts
 
-;; climbdn_side -- B = side (+1 / -1).  If that neighbour is open, face away
-;; from it and climb down.  Z clear if started.
+;; climbdn_side -- B = side (+1 / -1).  If that neighbour is open (and no
+;; closed gate in his own tile is in the way), face away from it and climb
+;; down.  Z clear if started.
 climbdn_side
         stb     pside
         ldd     px
@@ -329,7 +351,21 @@ climbdn_side
         jsr     tileat
         jsr     hasfloor
         bne     9f
-        lda     pcol
+        lda     prow
+        ldb     pcol
+        jsr     gate_closed_at
+        beq     0f
+        ldb     pcol
+        jsr     colx
+        addd    #11
+        cmpd    px              ; its bars on his right, or not?
+        bgt     3f
+        tst     pside
+        bmi     9f
+        bra     0f
+3       tst     pside
+        bpl     9f
+0       lda     pcol
         ldb     #16
         mul
         tst     pside
@@ -647,7 +683,7 @@ ev_stepmove
 char_physics
         lda     pact
         cmpa    #A_DEAD
-        beq     9f
+        lbeq    dead_fall
         cmpa    #A_FALL
         lbeq    do_fall
         cmpa    #A_HANG
@@ -742,11 +778,18 @@ blockchk
         lda     #1
         rts
 3       ldd     px              ; the first bars right of x - 4:
-        addd    #1              ; g = (x + 1) / 16
-        jsr     xcol
+        bmi     4f              ; g = (x + 1) / 16.  Out of the room: the gate
+        addd    #1              ; in the last column there, before he steps
+4       jsr     xcol            ; into it
         stb     pcol
         lda     prow
         jsr     gate_closed_at
+        beq     9f
+        lda     prow            ; a wall right behind the gate: no room to
+        ldb     pcol            ; stand there, so let him out
+        incb
+        jsr     tileat
+        cmpa    #T_WALL
         beq     9f
         bsr     bars_x
         cmpd    ptarget
@@ -807,9 +850,8 @@ guard_block
 8       clra
         rts
 ;; bars_x -- ptarget = gate pcol's bars, D = the centre before this move
-bars_x  lda     pcol
-        ldb     #16
-        mul
+bars_x  ldb     pcol
+        jsr     colx
         addd    #11
         std     ptarget
         ldb     bmove
@@ -819,13 +861,49 @@ bars_x  lda     pcol
         subd    ,s++
         rts
 
+;; dead_fall -- a body that is in the air (killed in a jump, on a ledge, or
+;; the floor under it fell) drops to the next floor below
+dead_fall
+        bsr     df_rest
+        bne     9f
+        ldb     pvy
+        addb    #2              ; as do_fall
+        cmpb    #11
+        ble     1f
+        ldb     #11
+1       stb     pvy
+        sex
+        addd    py
+        std     py
+; Z clear when it lies on a floor (put right onto its line).  At a floor
+; line with no floor: into the next row
+df_rest lda     prow
+        jsr     floory
+        cmpd    py
+        bgt     8f
+        std     pfy
+        jsr     floor_under
+        jsr     hasfloor
+        beq     1f
+        ldd     pfy
+        std     py
+        clr     pvy
+        lda     #1
+        rts
+1       inc     prow
+8       clra
+9       rts
+
 ;; do_fall -- gravity, drift, catching a ledge (SPACE held), landing
 do_fall ldb     pvy
         addb    #2              ; gravity: 1 row in 6 ticks
         tst     curid
         bne     0f
-        tst     feather         ; float potion: 2 px a tick at most
-        beq     0f
+        tst     feather         ; float potion: 2 px a tick at most, and the
+        beq     0f              ; rows he floats down do not hurt
+        lda     prow
+        adda    #8
+        sta     pfallr
         cmpb    #2
         ble     1f
         ldb     #2
@@ -973,7 +1051,10 @@ landed  clr     pvx
 damage  nega
         adda    php
         bgt     1f
-kill    clr     php
+kill    tst     curid           ; a guard does not come back
+        beq     2f
+        jsr     setgdead
+2       clr     php
         ldx     #SEQ_DIE
         stx     pseq
         lda     #A_DEAD

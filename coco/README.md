@@ -56,7 +56,7 @@ With the sword, the prince draws it when a guard comes near. Then:
 | SPACE or SHIFT  | thrust                                                  |
 | ↑               | block (late in the guard's wind-up, as on the Intellivision) |
 | forward / back  | advance / step back                                     |
-| ↓               | put the sword away                                      |
+| ↓               | put the sword away (until SPACE draws it again)         |
 
 After a death, SHIFT or SPACE restarts the level. The clock does not stop
 for that. Any key leaves a screen.
@@ -201,12 +201,12 @@ vectors at $BFF2.
 |---------------|----------------------------------------------------------|
 | $0000–$00FF   | direct page variables                                    |
 | $010C         | IRQ jump (for SAMs that read the ROM's vectors)          |
-| $0230–$02B4   | what the falling slab covers, dead guards, guard rects, game and screen variables |
+| $0230–$02B8   | what the falling slab covers, dead guards, guard rects, game and screen variables |
 | $0280–$0346   | (at start) a frame's lines while its masks are made      |
 | $0350–$035C   | sound state, page flip timing                            |
 | up to $03FF   | stack (grows down from $0400)                            |
 | $0400–$4BFF   | two screens and the clean room copy (6K each)            |
-| $4C00–$7C31   | code and tables (up to $7FFF: about 1K free)             |
+| $4C00–$7D93   | code and tables (up to $7FFF: about 600 bytes free)      |
 | $8000–$C276   | character frames, pixels and masks (their table at $BF00, past it at $C000) |
 | $C280         | the level being played                                   |
 | $C560–$C77F   | the room's cards, its traps, doors and flames            |
@@ -241,8 +241,10 @@ python coco/tools/xrtest.py coco/tests/sfx.txt --tape=coco/build/sfx.wav   # eve
 | Tests                                   | What they check                       |
 |-----------------------------------------|---------------------------------------|
 | `walk` `rooms` `jump` `climb` `falls`   | the prince's moves, room changes, damage, restart |
+| `edges`                                 | jumps into the next room along the top of the screen |
 | `gate` `potions` `traps` `level3`       | gates and plates, potions, sword, exit door, loose floors, spikes, slicers |
-| `guard` `pass`                          | fights; a guard blocks an unarmed prince |
+| `blades` `feather` `hangloose` `bodies` | a slicer met in a jump, the float potion, hanging from a floor that falls, dying in the air |
+| `guard` `pass` `offguard`               | fights; a guard blocks an unarmed prince; the sword put away |
 | `title` `levels` `clock` `pause`        | screens, all 12 levels in order to the ending, the hour, pause |
 | `colours`                               | the C key, and the game after it      |
 | `sound` `tune`                          | sound while playing, the title's tune |

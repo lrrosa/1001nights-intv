@@ -103,18 +103,17 @@ GAME_LOOP: PROC
         ; time is up
         B       GAME_OVER
 
-@@dead: MVI     GSTMR, R0
+@@dead: MVI     GSTMR, R0           ; (it stops at 20)
+        CMPI    #20, R0
+        BGE     @@d1
         INCR    R0
         MVO     R0, GSTMR
         CMPI    #20, R0
-        BNEQ    @@d1
+        BLT     @@loop
         MVII    #MSG_CONT, R1
         MVII    #$FF, R0
         CALL    SHOW_MSG_T
-@@d1:   MVI     GSTMR, R0
-        CMPI    #20, R0
-        BLT     @@loop
-        MVII    #200, R0
+@@d1:   MVII    #200, R0
         MVO     R0, MSGTMR          ; keep the prompt up
         MVI     IN_NEW, R0
         ANDI    #K_JUMP + K_ACTION, R0
@@ -135,9 +134,17 @@ GAME_LOOP: PROC
 @@won:  B       ENDING
         ENDP
 
-;; PAUSE -- freeze until another keypad key / button is pressed
+;; PAUSE -- freeze until another keypad key / button is pressed and let go
+;;   (still held, it would make him jump or act at once).  A message that
+;;   was on show comes back afterwards.
 PAUSE:  PROC
         PSHR    R5
+        MVI     MSGTMR, R0
+        PSHR    R0
+        MVI     MSGPTR, R0
+        PSHR    R0
+        MVI     MSGNUM, R0
+        PSHR    R0
         CLRR    R0
         MVO     R0, CLOCKON
         MVII    #MSG_PAUSED, R1
@@ -147,7 +154,15 @@ PAUSE:  PROC
         MVI     IN_NEW, R0
         ANDI    #K_KEYPAD + K_JUMP + K_ACTION, R0
         BEQ     @@w
-        CLRR    R0
+@@r:    CALL    WAITTICK
+        MVI     IN_HELD, R0
+        ANDI    #K_KEYPAD + K_JUMP + K_ACTION, R0
+        BNEQ    @@r
+        PULR    R0
+        MVO     R0, MSGNUM
+        PULR    R0
+        MVO     R0, MSGPTR
+        PULR    R0
         MVO     R0, MSGTMR
         CALL    STATUS_FULL
         MVII    #1, R0
@@ -403,6 +418,9 @@ CLOCK_TICK: PROC
         B       @@d
 @@q:    CMP     LASTMIN, R1
         BEQ     @@x
+        MVI     GSTATE, R0          ; dead: the prompt stays up (the level
+        TSTR    R0                  ; tells the time when it starts again)
+        BNEQ    @@x
         MVO     R1, LASTMIN
         ; announce every 5 minutes and each of the last 5
         CMPI    #5, R1

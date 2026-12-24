@@ -206,7 +206,15 @@ tile_ofs
 ;; right (its floor may end or begin there), into CLEAN and, as they are
 ;; drawn, into the screens.  Keeps X, Y, U.
 dyn_redraw
-        pshs    x,y,u
+        tst     slb_on
+        beq     dr_tile
+        pshs    a,x,y,u         ; a slab is falling: it keeps what it covers,
+        jsr     slab_erase      ; so it is off CLEAN meanwhile
+        lda     ,s
+        bsr     dr_tile
+        jsr     slab_draw
+        puls    a,x,y,u,pc
+dr_tile pshs    x,y,u
         ldx     rtiles
         ldb     a,x
         andb    #15

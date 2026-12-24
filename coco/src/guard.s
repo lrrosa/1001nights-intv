@@ -70,6 +70,7 @@ tick_guard
 
 ;; spawn_guard -- the guard of the room just entered (prince loaded)
 spawn_guard
+        clr     offguard
         clr     gch+O_ON
         ldx     #GUARD_ROOMS-1
         ldb     room
@@ -253,12 +254,18 @@ ga_turn ldx     #SEQ_GTURN
         addd    #1
 6       std     gdist           ; |d|
         cmpd    #120
-        bge     ga_x
+        lbge    ga_x
         lda     gait            ; slow to react, or stunned by a hit
         beq     7f
         dec     gait
         rts
-7       tst     gripo           ; strike back right after a block
+7       jsr     barred          ; a wall or a closed gate between them: he
+        beq     8f              ; only comes nearer
+        ldd     gdist
+        cmpd    #28
+        bgt     ga_adv
+        rts
+8       tst     gripo           ; strike back right after a block
         beq     ga_nr
         clr     gripo
         ldd     gdist
@@ -288,7 +295,7 @@ ga_nr   lda     gch+O_ACT       ; block his thrust
 ga_np   ldd     gdist
         cmpd    #28
         ble     ga_near
-        ldb     #12             ; advance, if the floor ahead is safe
+ga_adv  ldb     #12             ; advance, if the floor ahead is safe
         bsr     safe_ahead
         beq     ga_x
         lda     #AI_ADVANCE
@@ -447,6 +454,8 @@ ev_strike
         bmi     9f
         cmpd    #28
         bgt     9f
+        bsr     barred          ; not through a wall or a closed gate
+        bne     9f
         lda     gtmp2
         cmpa    #A_PARRY
         bne     es_hit
@@ -498,8 +507,50 @@ es_kill lda     #A_DEAD
         bne     9b
         lbra    setgdead
 
+;; barred -- a wall or a closed gate between the loaded character and the
+;; other one, both in row prow?  Z clear if so.  (pledge = the left one's x,
+;; pfy = the right one's)
+barred  ldd     px
+        ldx     gch+O_X
+        cmpd    gch+O_X
+        ble     1f
+        exg     d,x
+1       std     pledge
+        stx     pfy
+        jsr     xcol
+        tstb
+        bpl     2f
+        clrb                    ; (a step out of the room)
+2       stb     bcol            ; column by column, to the right one
+        jsr     colx
+        cmpd    pfy
+        bgt     8f
+        lda     prow
+        ldb     bcol
+        jsr     tileat
+        cmpa    #T_WALL
+        beq     9f
+        lda     prow
+        jsr     gate_closed_at
+        beq     3f
+        ldb     bcol
+        jsr     colx
+        addd    #11             ; its bars: at or right of them is behind
+        cmpd    pledge
+        ble     3f
+        cmpd    pfy
+        ble     9f
+3       ldb     bcol
+        incb
+        bra     2b
+8       clra
+        rts
+9       lda     #1
+        rts
+
 ;; foe_state -- the other character a live foe in this row, less than
-;; 90 px away?  Z clear if so; fdx = his x - x, fabs = |fdx|
+;; 90 px away and with no wall or closed gate between them?  Z clear if so;
+;; fdx = his x - x, fabs = |fdx|
 foe_state
         tst     gch+O_ON
         beq     8f
@@ -521,30 +572,40 @@ foe_state
 1       std     fabs
         cmpd    #90
         bge     8f
+        bsr     barred
+        bne     8f
         lda     #1
         rts
 8       clra
         rts
 
 ;; fight_check -- standing or running with the sword, a guard near: draw
-;; it, facing him.  Z clear if so
+;; it, facing him.  Z clear if so.  Once he has put it away (offguard) he
+;; draws it again only for SPACE, or for the next guard who comes near
 fight_check
         tst     hassword
         beq     8f
         bsr     foe_state
-        beq     8f
+        beq     7f
         ldd     fabs
         cmpd    #64
-        bge     8f
-        clra
+        bge     7f
+        tst     offguard
+        beq     1f
+        lda     in_new
+        bita    #K_ACT
+        beq     8f
+        clr     offguard
+1       clra
         tst     fdx
-        bpl     1f
+        bpl     2f
         inca
-1       sta     pdir
+2       sta     pdir
         ldx     #SEQ_DRAW
         stx     pseq
         lda     #1
         rts
+7       clr     offguard        ; nobody near
 8       clra
         rts
 
@@ -576,6 +637,7 @@ pf_turn ldx     #SEQ_GTURN
         bra     pf_set
 5       bita    #K_DOWN
         beq     6f
+        sta     offguard        ; (fight_check: it stays put away)
         ldx     #SEQ_SHEATHE
         bra     pf_set
 6       jsr     getfb

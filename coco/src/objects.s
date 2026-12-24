@@ -304,19 +304,21 @@ gate_trigger
 9       rts
 
 ;; gate_closed_at -- A = row, B = column: Z clear if a gate there blocks
-;; (down 12 px or more).  This room only.
+;; (down 12 px or more).  -1 and 10: the edge of the room beside this one
 gate_closed_at
-        cmpb    #10
-        bhs     8f
         cmpa    #3
         bhs     8f
+        cmpb    #10
+        bhs     1f
         pshs    b
         ldb     #10
         mul
         addb    ,s+
         ldx     rtiles
         lda     b,x
-        tfr     a,b
+        bra     2f
+1       jsr     tilebyte
+2       tfr     a,b
         andb    #15
         cmpb    #T_GATE
         bne     8f
@@ -340,24 +342,22 @@ gate_closed_at
 ;; holds): plates go down and raise or slam their gate (TOUCH_TILES)
 touch_tiles
         lda     pact
-        cmpa    #A_AIR
-        lbeq    9f
         cmpa    #A_FALL
         lbeq    9f
         cmpa    #A_CLIMB
-        beq     9f
+        lbeq    9f
         cmpa    #A_DEAD
-        beq     9f
+        lbeq    9f
         clr     ohang
         cmpa    #A_HANG
-        beq     th_hang
+        lbeq    th_hang
         ldd     px
         jsr     xcol
         lda     prow
 th_at   cmpb    #10             ; A = row, B = column
-        bhs     9f
+        lbhs    9f
         cmpa    #3
-        bhs     9f
+        lbhs    9f
         pshs    b
         ldb     #10
         mul
@@ -367,12 +367,15 @@ th_at   cmpb    #10             ; A = row, B = column
         lda     b,x
         sta     otile
         anda    #15
+        ldb     pact            ; over it in a jump: only a blade reaches
+        cmpb    #A_AIR          ; him there
+        beq     2f
         cmpa    #T_PLATE
         beq     press_plate
         cmpa    #T_DROP
         beq     press_plate
         tst     ohang
-        bne     9f
+        bne     3f
         cmpa    #T_LOOSE
         bne     1f
         lda     oidx
@@ -408,6 +411,8 @@ th_at   cmpb    #10             ; A = row, B = column
         cmpa    #15
         bhs     9f
         jmp     kill
+3       jsr     hasfloor        ; the loose floor he held on to fell: he
+        lbeq    let_go          ; falls too
 9       rts
 th_hang inc     ohang
         jsr     dirsign

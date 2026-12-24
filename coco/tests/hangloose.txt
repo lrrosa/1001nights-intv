@@ -1,0 +1,26 @@
+level 8
+# level 8, room 14: he hangs from the loose floor at row 1, column 4; when it
+# falls, so does he
+wait 4
+poke room 14
+poke newroom 1
+poke prow 2
+poke py+1 92
+poke px+1 88
+poke pdir 1
+wait 2
+in U
+wait 2
+in -
+wait 8
+expect pact 05
+expect px 00 54
+shot
+poke tanim+14 14
+wait 3
+expect pact 07
+wait 12
+expect pact 00
+expect prow 02
+expect py 00 5c
+shot

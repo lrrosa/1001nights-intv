@@ -1,0 +1,33 @@
+# the prince in the top left corner, a line above the screen's first bytes:
+# a jump to the right into the next room, twice (the stack lies there)
+wait 4
+poke room 4
+poke newroom 1
+poke prow 0
+poke py+1 28
+poke px+1 140
+poke pdir 0
+wait 2
+in RJ
+wait 2
+in -
+wait 20
+playing
+expect room 05
+expect pact 00
+expect php 03
+poke room 4
+poke newroom 1
+poke prow 0
+poke py+1 28
+poke px+1 141
+poke pdir 0
+wait 2
+in RJ
+wait 2
+in -
+wait 20
+playing
+expect room 05
+expect pact 00
+shot
