@@ -9,10 +9,11 @@ LEVEL: a number or a level's file (default: all 12, and tests/levels/full.txt).
 
 In every room: as the prince enters it, with every gate and door half open,
 then with each trap, plate and loose floor in each of its states, one tile
-at a time (dyn_redraw), and gone; its flames and potions in each frame.
-Then gates in every position, rooms made at random (the level editor can put
-side by side what the 12 levels do not) and the line of hit points.  Last, the
-prince at the start and every guard at his post, against preview.py's.
+at a time (dyn_redraw), and gone; its flames and potions in each frame; the
+rubble of the slabs that land there.  Then gates in every position, rooms made
+at random (the level editor can put side by side what the 12 levels do not)
+and the line of hit points.  Last, the prince at the start and every guard at
+his post, against preview.py's.
 """
 import os, random, sys
 from concurrent.futures import ProcessPoolExecutor
@@ -23,12 +24,13 @@ import preview         # noqa: E402
 import render          # noqa: E402
 import sprites         # noqa: E402
 import xrtest          # noqa: E402
-from levels import (DECO, T_DEBRIS, T_DROP, T_EXIT, T_GATE, T_LOOSE, T_PLATE, T_POTION,  # noqa: E402
-                    T_SLICER, T_SPIKES, T_SWORD, T_WALL)
+from levels import (DECO, T_BONES, T_DEBRIS, T_DROP, T_EXIT, T_FLOOR, T_GATE, T_LOOSE,  # noqa: E402
+                    T_PLATE, T_POTION, T_SLICER, T_SPIKES, T_SWORD, T_WALL)
 
 # tanim values that look different (src/objects.s), the resting one last
 STATES = {T_PLATE: (1, 0), T_DROP: (1, 0), T_LOOSE: (1, 2, 0), T_SPIKES: (14, 5, 0),
           T_SLICER: (1, 2, 0)}
+LANDS = (T_FLOOR, T_DEBRIS, T_BONES, T_PLATE, T_DROP)   # what a slab breaks (levels.convert)
 SKIP = 16                       # the status line
 SUM_AT = 0x7F80                 # RAM the game does not use
 
@@ -111,6 +113,17 @@ def check_level(n):
                 gm.call("anim_draw")
                 compare(ri, "%s, frame %d" % (what, ph), tanim, half, ph)
 
+        def slab(ri, idx, tanim=None):
+            """a slab lands on a tile of the room on the screen"""
+            tl = lv["tiles"][ri]
+            t = tl[idx] & 15
+            tl[idx] = T_DEBRIS | (0 if t in (T_PLATE, T_DROP) else tl[idx] & 0xF0)
+            gm.poke("slb_land", *divmod(sym["ROOM_TILES"] + ri * 30 + idx, 256))
+            gm.poke("slb_lroom", ri + 1)
+            gm.poke("slb_lidx", idx)
+            gm.call("slab_land")
+            compare(ri, "a slab on tile %d (type %d)" % (idx, t), tanim, half)
+
         rows = set()
         for ri in range(len(lv["rooms"])):
             for what, pos in (("as entered", rest), ("gates half open", half)):
@@ -143,6 +156,11 @@ def check_level(n):
                             if lv["tiles"][ri][j] == lv["tiles"][ri][idx]:
                                 gm.call("dyn_redraw", a=j)
                         compare(ri, "gate %d at %d" % (gid, pos), gates={**half, gid: pos})
+            keep = lv["tiles"][ri][:]                       # the slabs that land here
+            for idx in sorted({land & 255 for _, land in lv["objs"] if land >> 8 == ri + 1}):
+                slab(ri, idx)
+            lv["tiles"][ri] = keep
+            gm.poke("ROOM_TILES+%d" % (ri * 30), *keep)
         rnd = random.Random(name)
         for k in range(RANDOM_ROOMS):
             ri = k % len(lv["rooms"])
@@ -158,6 +176,9 @@ def check_level(n):
                 gm.call("dyn_redraw", a=i)
             compare(ri, what + " " + str(tanim), tanim, half)
             animate(ri, what, tanim)
+            for idx in [i for i, t in enumerate(tl) if t & 15 in LANDS][:5]:
+                slab(ri, idx, tanim)
+            animate(ri, what + ", slabs landed", tanim)
             lv["tiles"][ri] = keep
             gm.poke("ROOM_TILES+%d" % (ri * 30), *keep)
         # the hit points: the prince's of his most, the guard's

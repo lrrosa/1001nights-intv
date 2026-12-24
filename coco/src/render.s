@@ -678,7 +678,10 @@ rt_exit ldx     #gatest         ; the door over the stairs
 1       rts
 rt_debris
         ldd     #C_DEBRIS_L*256+C_DEBRIS_R
-        std     rc_n+6
+        tst     rc_beg
+        beq     1f
+        lda     #C_DEBRISLE
+1       std     rc_n+6
         rts
 rt_bones
         lda     #C_BONES
@@ -848,11 +851,9 @@ put_beside
         cmpa    #C_SIDE_B
         bls     put_left
 1       pshs    y,u
-        cmpa    #C_DEBRIS_L     ; (no floor behind the rubble)
-        beq     15f
         cmpb    #3
         lbeq    pb_floor
-15      andb    #1              ; something in front of the side: that shows
+        andb    #1              ; something in front of the side: that shows
         addb    #C_SIDE_E       ; where the card is black, but for a pixel on
         pshs    b               ; each side of its own
         bsr     card_adr

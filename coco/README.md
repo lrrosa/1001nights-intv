@@ -214,13 +214,13 @@ vectors at $BFF2.
 | $0350–$035C   | sound state, page flip timing                            |
 | up to $03FF   | stack (grows down from $0400)                            |
 | $0400–$4BFF   | two screens and the clean room copy (6K each)            |
-| $4C00–$7DAA   | code and tables (up to $7FFF: about 600 bytes free)      |
+| $4C00–$7DAC   | code and tables (up to $7FFF: about 600 bytes free)      |
 | $8000–$C276   | character frames, pixels and masks (their table at $BF00, past it at $C000) |
 | $C280–$C78A   | the level being played, up to 31 rooms                   |
 | $C78B–$C9BB   | the room's cards, its traps, doors and flames            |
 | $C9BC–$D1BB   | noise for the sound (an LFSR, made at start)             |
-| $D1BC–$ECA9   | fonts, texts and tune; the 12 levels and 3 card sets, packed |
-| $F040–$FAFF   | the cards in use (86 of 32 bytes)                        |
+| $D1BC–$ED03   | fonts, texts and tune; the 12 levels and 3 card sets, packed |
+| $F020–$FAFF   | the cards in use (87 of 32 bytes)                        |
 | $FB00–$FEFF   | tables made at start: masks, mirrored bytes, the guard's colours |
 
 The `.bin` carries what goes above $8000 at $0E00, in the screen area, and
@@ -271,10 +271,10 @@ python coco/tools/checktune.py     # records the tune and compares every note's 
 ```
 
 `checkrooms.py` compares every room of the 12 levels with each trap in each
-of its states, gates in every position, the line of hit points, and the
-prince and the guards where they start (against `preview.py`). It also
-makes up rooms at random, since the level editor can put side by side what
-the 12 levels do not.
+of its states, the rubble where slabs land, gates in every position, the
+line of hit points, and the prince and the guards where they start (against
+`preview.py`). It also makes up rooms at random, since the level editor can
+put side by side what the 12 levels do not.
 
 `checkrooms.py` and `play.py` take a thirteenth level too,
 `tests/levels/full.txt`, with as much as a level can have: 31 rooms, 32 loose

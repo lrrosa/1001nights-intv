@@ -500,14 +500,15 @@ GATE_PERIOD = 10
 PANEL_L = grid("\n".join(["w.w.w."] * 6 + ["wwwww.", "G.G.G."] + ["w.w.w."] * 6 + ["wwwww.", "G.G.G."]))
 PANEL_R = grid("\n".join([".w.w.w"] * 6 + [".wwwww", ".G.G.G"] + [".w.w.w"] * 6 + [".wwwww", ".G.G.G"]))
 
-# rubble: the floor band's lower part, broken stones lying on it
+# rubble: broken stones all over the floor, two rows of them, the one behind
+# half a stone to the side and a line over the floor's back edge
 DEBRIS = grid("""
 ......
-......
-......
-......
-......
-......
+....XX
+XKXXYY
+XXYXYY
+XYY.XX
+XXXXYY
 .XX...
 XYYX.X
 XYYXXY
@@ -870,11 +871,10 @@ def card(name, colour):
         return side_foot(colour)
     if name in HIT_POINTS:
         return paint(HIT_POINTS[name], {"X": INTV2LETTER[colour]})
-    if name == "LOOSE_LE":
-        # a loose floor with nothing on its left
-        shape = floor_shape("FLOOR_LE")
-        return [[p if sh and x >= sh[0] else 0 for x, p in enumerate(row)]
-                for row, sh in zip(card("LOOSE", colour), shape)]
+    if name in ("LOOSE_LE", "DEBRIS_LE"):
+        # a loose floor, or rubble, with nothing on its left
+        return [[p if x >= e else 0 for x, p in enumerate(row)]
+                for row, e in zip(card(name[:-3], colour), floor_edge())]
     if "/" in name:
         return overlay(*name.split("/"), colour)
     if name in ANIMATED:

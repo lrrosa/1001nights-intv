@@ -43,7 +43,7 @@ def _both(name, card, col):
 
 SLOTS = [("BLANK", L, None, 0)]
 SLOTS += _both("FLOOR", "FLOOR_M", "floor") + _both("LOOSE", "LOOSE", "floor")
-SLOTS += _both("DEBRIS", "DEBRIS", "floor")
+SLOTS += _both("DEBRIS", "DEBRIS", "floor") + [("DEBRISLE", L, "DEBRIS_LE", "floor")]
 SLOTS += _both("WALLJ", "WALL_J", "wall") + _both("WALLN", "WALL_N", "wall")
 SLOTS += _both("SPKINF", "SPK_IN_F/FLOOR_M", "floor") + _both("SPKHALFF", "SPK_HALF_F/FLOOR_M", "floor")
 SLOTS += _both("SPKOUTF", "SPK_OUT_F/FLOOR_M", "floor")
@@ -220,7 +220,7 @@ def tile_cells(lv, ri, idx, tanim=None, gates=None):
         n[2:4] = ["PANELL", "PANELR"] if pos >= 8 else ["POST", "STAIRSB"]
         n[4:6] = ["PANELL", "PANELR"] if pos >= 16 else ["STAIRSA", "STAIRSC"]
     elif t == T_DEBRIS:
-        n[6:] = ["DEBRIS_L", "DEBRIS_R"]
+        n[6:] = ["DEBRISLE" if begins else "DEBRIS_L", "DEBRIS_R"]
     elif t == T_BONES:
         n[5] = "BONES"
     # what the tile on the left spills into this one
@@ -332,7 +332,7 @@ def room_pixels(lv, ri, tanim=None, gates=None, animph=0):
             card = art(name, theme, animph)
             if not cc & 1 and not (name == "BLANK" or name in SIDES) and beside_wall(lv, ri, cr // 4 * 10 + cc // 2):
                 k = cr & 3
-                if k == 3 and name != "DEBRIS_L":       # (no floor behind the rubble)
+                if k == 3:
                     card = on_floor(name, card, art("SIDE_F", theme))
                 else:
                     card = in_front(card, art(SIDES[k & 1], theme))
@@ -401,9 +401,9 @@ def check():
                     x = x[0] if x else None
                     if t == T_EXIT and lv["gates"][lv["tiles"][ri][cr // 4 * 10 + cc // 2] >> 4][2] == 0:
                         x = s if x in ("DOOR_POST", "STAIRS_A", "STAIRS_B", "STAIRS_C") else x
-                    if t in (T_PLATE, T_DROP, T_LOOSE) and cr % 4 == 3 and not cc & 1:
+                    if t in (T_PLATE, T_DROP, T_LOOSE, T_DEBRIS) and cr % 4 == 3 and not cc & 1:
                         # slanted at both ends, whatever is on the left
-                        s = {"PLATE_LE": "FLOOR_LE", "LOOSE_LE": "LOOSE"}.get(s, s)
+                        s = {"PLATE_LE": "FLOOR_LE", "LOOSE_LE": "LOOSE", "DEBRIS_LE": "DEBRIS"}.get(s, s)
                         if s == "PLATE_LS" and lv["tiles"][ri][cr // 4 * 10 + cc // 2 - 1] & 15 == T_WALL:
                             s = "FLOOR_LE"
                     if s == "PLATE_RE":
