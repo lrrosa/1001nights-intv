@@ -473,28 +473,30 @@ TBASE = grid("""
 ......
 """)
 
-# a gate, seen at an angle: its crossbars rise to the back, a dark line under
-# each where it crosses a bar.  10 lines (GATE_PERIOD), again and again; the
-# last ones end aslant too (render.gate_rows)
+# a gate, seen at an angle: its crossbars rise to the back as the ends of the
+# floors do (floor_edge: 5 lines every 2 pixels), a pixel wide, by half pixels
+# ("bo" is a white one between two).  Its three bars hold on to them: only one
+# line of a bar is dark, right under the crossing.  12 lines (GATE_PERIOD),
+# again and again; it ends along a crossbar (render.gate_rows)
 GATE_F = grid("""
-.w.w.w
-.w.w.w
-.w.www
 .w.ww.
-.www.w
+.w.www
+.w.wow
+.w.w.w
+.wbo.w
 .ww..w
-ww.w.w
+.www.w
+.wow.w
+.w.w.w
+bo.w.w
 w..w.w
-.w.w.w
-.w.w.w
-......
-......
+ww.wbo
 ......
 ......
 ......
 ......
 """)
-GATE_PERIOD = 10
+GATE_PERIOD = 12
 
 # the exit door's two leaves, a lattice seen from the front, a seam between them
 PANEL_L = grid("\n".join(["w.w.w."] * 6 + ["wwwww.", "G.G.G."] + ["w.w.w."] * 6 + ["wwwww.", "G.G.G."]))
@@ -763,7 +765,8 @@ FLOOR_SHAPES = ["FLOOR_LE", "FLOOR_RE", "LOOSE"]
 # a piece of floor 2 lines higher (a plate that is up, a loose floor that
 # shakes), slanted at both ends like every floor: its left card, after a
 # floor (LS) or after nothing (LE); its right card (M); the first card of the
-# next tile, a floor (RS) or nothing (RE)
+# next tile, a floor (RS) or nothing (RE: that goes over the floor card of a
+# tile that has its own, render.on_raised)
 RAISED = {"PLATE_LS": "FLOOR_M", "PLATE_LE": "FLOOR_M", "PLATE_M": "FLOOR_M", "PLATE_RS": "FLOOR_M",
           "PLATE_RE": "FLOOR_M", "LOOSEUP_LS": "LOOSE", "LOOSEUP_LE": "LOOSE", "LOOSEUP_M": "LOOSE"}
 
@@ -836,6 +839,13 @@ def side_foot(colour):
     side = card("SIDE_O", colour)
     return [[p if e == 6 or x < e - 1 else 0 for x, p in enumerate(row)]
             for row, e in zip(side[:12], floor_edge())] + [[0] * 6] * 4
+
+
+def side_top():
+    """per line, the first pixel of a wall's side under the end of the floor
+    on top of it: up to the floor's slanted end, a dark seam between the two
+    (6: none)"""
+    return [6 if y < 2 else sh[1] + 2 if sh else 1 for y, sh in enumerate(floor_shape("FLOOR_RE"))]
 
 
 def raised_card(name, colour):

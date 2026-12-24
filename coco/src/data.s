@@ -92,7 +92,7 @@ T_SWORD      equ     10
 T_WALL       equ     2
 SPR_FEET_ROW equ     27
 LOOSE_DELAY  equ     15      ; ticks a loose floor shakes
-GATE_PERIOD  equ     10      ; lines of the gate's pattern
+GATE_PERIOD  equ     12      ; lines of the gate's pattern
 NUM_LEVELS   equ     12
 
 MAX_ROOMS    equ     31      ; in a level

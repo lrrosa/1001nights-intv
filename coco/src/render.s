@@ -45,7 +45,8 @@ rc_k0   equ     tmp+21          ; first and last changed
 rc_k1   equ     tmp+22
 rc_up   equ     tmp+23          ; the floor on the left stands higher
 rc_beg  equ     tmp+24          ; no floor on the left
-rc_side equ     tmp+25          ; a wall on the left: its side shows
+rc_side equ     tmp+25          ; 1: a wall on the left, its side shows; -1: a
+                                ; floor ends here on a wall whose side shows
 ; put_beside's (the last with the sprites: never at the same time)
 pb_v    equ     tmp+26          ; (2)
 pb_w    equ     tmp+28          ; (2)
@@ -349,9 +350,18 @@ tile_put
         sta     ,u
         ldx     rc_x
         ldb     rc_k
+        tsta
+        bmi     13f
         tst     rc_side
         beq     11f
+        bmi     10f
         lbsr    put_beside
+        bra     12f
+13      lbsr    put_raised
+        bra     12f
+10      cmpb    #3
+        bne     11f
+        lbsr    put_onside
         bra     12f
 11      lbsr    put_left
 12      lda     #1
@@ -407,7 +417,7 @@ rc_mark ora     rc_w
 1       rts
 
 ;; tile_cells -- A = tile index: the card for each of its cells (rc_n: 4
-;; rows of left, right), from its state now
+;; rows of left, right), from its state now.  Bit 7: put_raised
 tile_cells
         sta     rc_idx
         clrb
@@ -507,7 +517,7 @@ tile_cells
         ; what the tile on the left spills into this one
         lda     rc_t
         cmpa    #T_WALL
-        beq     rc_done
+        lbeq    rc_done
         tst     rc_col
         beq     rc_top
         lda     rc_l
@@ -518,12 +528,26 @@ tile_cells
         beq     rc_top
         ldb     rc_t
         tst     b,x
-        bne     rc_top
+        bne     rc_ends
         lda     #C_FLOORRE
         tst     rc_up
         beq     11f
         lda     #C_PLATERE
 11      sta     rc_n+6
+        ldb     rc_col          ; on a wall whose side shows?
+        decb
+        bsr     rc_down
+        cmpa    #T_WALL
+        bne     rc_top
+        ldb     rc_col
+        bsr     rc_down
+        cmpa    #T_WALL
+        beq     rc_top
+        cmpa    #T_PILLAR
+        beq     rc_top
+        cmpa    #T_EXIT
+        beq     rc_top
+        dec     rc_side
         bra     rc_top
 1       lda     rc_t            ; a wall's side, in shadow
         cmpa    #T_PILLAR       ; (these cover it)
@@ -547,11 +571,9 @@ tile_cells
         lda     rc_n+6          ; down to the ground, unless the wall goes
         cmpa    #C_SIDE_O       ; on below
         bne     rc_top
-        lda     rc_row
-        inca
         ldb     rc_col
         decb
-        jsr     tileat
+        bsr     rc_down
         cmpa    #T_WALL
         beq     rc_top
         lda     #C_SIDE_B
@@ -564,6 +586,20 @@ rc_none rts
 rc_done tst     rc_row
         beq     rc_top
         rts
+rc_ends tst     rc_up           ; a raised one, and this tile has a floor
+        beq     rc_top          ; card of its own: the end goes over that
+        lda     rc_n+6
+        cmpa    #C_PLATERS
+        beq     rc_top
+        cmpa    #C_PBOT         ; (a pillar covers it)
+        beq     rc_top
+        ora     #$80
+        sta     rc_n+6
+        bra     rc_top
+; the tile in column B, one row further down -> A = its type
+rc_down lda     rc_row
+        inca
+        jmp     tileat
 
 rt_tab  fdb     rc_none,rc_none,rt_wall,rt_pillar,rt_loose,rt_spikes
         fdb     rc_none,rt_plate,rt_plate,rt_potion,rt_sword,rt_slicer
@@ -693,7 +729,7 @@ rt_bones
 ;; gate_draw -- A = a gate's tile: its bars into CLEAN, over the floor where
 ;; it stands when it is closed.  From the top it fills 2 lines a position (3
 ;; each of the first 10: open, it is out of sight), then ends aslant, along
-;; its crossbars (GATEKEEP).  Not over the status line.  D = their screen
+;; a crossbar (GATEKEEP).  Not over the status line.  D = their screen
 ;; offset; GATE_LINES lines
 GATE_LINES equ  58              ; 3 card rows, and 10 lines of the floor
 gate_draw
@@ -795,7 +831,7 @@ gate_draw
 ; where the gate has ended, per line of its end: the card's pixels 2-5
 ; (GATE_END in tools/render.py)
 GATEKEEP
-        fcb     0,0,0,0,0,0,$03,$03,$3F,$3F
+        fcb     $03,$03,$03,$0F,$0F,$3F,$3F,$3F,$FF,$FF
 
 ;; ---- cards ------------------------------------------------------------------
 
@@ -919,6 +955,21 @@ card_adr
         addd    #CARDS
         rts
 
+;; put_raised -- the floor card A-$80, at X, on the right of a raised floor:
+;; the end of that goes over it, a dark seam between the two.  Keeps U and Y.
+put_raised
+        pshs    y,u
+        anda    #$7F
+        ldy     #UPKEEP
+        ldu     #CARDS+C_PLATERE*32
+        ldb     #12
+        cmpa    #C_PLATELS      ; (raised too: they have one front edge)
+        beq     1f
+        cmpa    #C_LOOSEUPLS
+        bne     pb_lay
+1       ldb     #10
+        bra     pb_lay
+
 pb_floor
         ldy     #FOOTKEEP       ; the side's foot over a floor
         ldu     #CARDS+C_SIDE_F*32
@@ -926,11 +977,11 @@ pb_floor
         cmpa    #C_PLATELS      ; (this one stands 2 lines higher)
         beq     3f
         cmpa    #C_LOOSEUPLS
-        bne     4f
+        bne     pb_lay
 3       leay    4,y
         leau    4,u
         ldb     #10
-4       stb     gn
+pb_lay  stb     gn
         clr     gp              ; spikes that are out
         cmpa    #C_SPKHALFF_L
         beq     5f
@@ -948,8 +999,8 @@ pb_floor
         lda     gn
         cmpa    #3              ; (not in the front edge)
         blo     8f
-        ldd     ,x              ; spikes stand in front of it: white
-        andb    #$F0
+        ldd     ,x              ; spikes stand in front of it: white, and
+        andb    #$F0            ; the pixel on the right, their shaded side
         std     pb_v
         lsra
         rorb
@@ -962,6 +1013,13 @@ pb_floor
         rola
         ora     pb_v
         orb     pb_v+1
+        std     pb_w
+        lsra
+        rorb
+        lsra
+        rorb
+        ora     pb_w
+        orb     pb_w+1
         ora     pb_k
         orb     pb_k+1
         std     pb_k
@@ -985,10 +1043,38 @@ pb_floor
         bne     7b
         puls    y,u,pc
 
+;; put_onside -- the end of a floor, card A, at X, on a wall whose side shows:
+;; that goes on up to the floor's slanted end.  Keeps U and Y.
+put_onside
+        pshs    u
+        lbsr    put_left
+        leax    -14*32,x        ; from line 2 on
+        ldu     #TOPMASK
+1       ldd     CARDS+C_SIDE_O*32+28    ; stone: the card's last two lines
+        bsr     2f
+        ldd     CARDS+C_SIDE_O*32+30
+        bsr     2f
+        leau    2,u
+        cmpu    #TOPMASK+14
+        blo     1b
+        puls    u,pc
+2       anda    ,u
+        andb    1,u
+        ora     ,x
+        orb     1,x
+        std     ,x
+        leax    32,x
+        rts
+; its pixels, for every two lines (side_top in tools/cocoart.py)
+TOPMASK fdb     $0030,$00F0,$03F0,$03F0,$0FF0,$3FF0,$3FF0
+
 ; the pixels of a floor card on the right of its slanted edge, line by line
 ; (floor_edge in tools/cocoart.py), and all of the right card's
 FOOTKEEP
         fdb     $000F,$000F,$00FF,$00FF,$03FF,$03FF
+        fdb     $0FFF,$0FFF,$3FFF,$3FFF,$3FFF,$3FFF
+; the same after a raised floor's end (on_raised in tools/render.py)
+UPKEEP  fdb     $00FF,$00FF,$00FF,$00FF,$03FF,$03FF
         fdb     $0FFF,$0FFF,$3FFF,$3FFF,$3FFF,$3FFF
 
 ;; ---- animated cards (torch flames, potions) ------------------------------

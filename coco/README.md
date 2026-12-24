@@ -124,11 +124,16 @@ of the tile's 8 cells. `mkdata.py` takes the card slots from it, and
 `checkrooms.py` compares the two in every room. Run by itself it checks its
 rules against the Intellivision's (`tools/mockup.py`) in all 184 rooms.
 
-Two things are drawn over the cards. A gate (`gate_draw`) is a pattern of 10
-lines, repeated down to where the gate ends and cut there along the slant of
-its crossbars. In the tile on the right of a wall (`put_beside`), the wall's
-side shows behind a flask, a torch or spikes, and its foot goes over the
-floor card, down to the slanted edge where the floor begins.
+Four things are drawn over the cards. A gate (`gate_draw`) is a pattern of 12
+lines, repeated down to where the gate ends and cut there along a crossbar;
+the crossbars rise at the angle of the floors' slanted ends. In the tile on
+the right of a wall (`put_beside`), the wall's side shows behind a flask, a
+torch or spikes, and its foot goes over the floor card, down to the slanted
+edge where the floor begins. Where a floor ends on top of a wall
+(`put_onside`), the wall's side goes on up to the floor's slanted end. The
+slanted end of a raised plate or of a shaking loose floor goes over the floor
+card of a tile that has its own (`put_raised`): a loose floor, spikes, rubble
+or another plate.
 
 A tile that changes is drawn again into the clean copy of the room, only
 the cells that differ, and copied from there into each screen buffer as
@@ -214,7 +219,7 @@ vectors at $BFF2.
 | $0350–$035C   | sound state, page flip timing                            |
 | up to $03FF   | stack (grows down from $0400)                            |
 | $0400–$4BFF   | two screens and the clean room copy (6K each)            |
-| $4C00–$7DAC   | code and tables (up to $7FFF: about 600 bytes free)      |
+| $4C00–$7E69   | code and tables (up to $7FFF: about 400 bytes free)      |
 | $8000–$C276   | character frames, pixels and masks (their table at $BF00, past it at $C000) |
 | $C280–$C78A   | the level being played, up to 31 rooms                   |
 | $C78B–$C9BB   | the room's cards, its traps, doors and flames            |

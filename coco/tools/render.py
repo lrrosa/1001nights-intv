@@ -162,6 +162,21 @@ DECOR = [1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 1, 1, 0]
 GATE_CLOSED = 24
 
 
+def below(lv, ri, idx):
+    """the type of the tile under this one, in the room below for the last row"""
+    if idx < 20:
+        return lv["tiles"][ri][idx + 10] & 15
+    rn = lv["links"][ri][3]
+    return lv["tiles"][rn - 1][idx - 20] & 15 if rn else T_EMPTY
+
+
+def raised(tl, idx, tanim):
+    """the floor of this tile stands 2 lines higher: a plate that is up, a
+    loose floor that shakes"""
+    t, a = tl[idx] & 15, (tanim or {}).get(idx, 0)
+    return t in (T_PLATE, T_DROP) and not a or t == T_LOOSE and a & 1 == 1
+
+
 def tile_cells(lv, ri, idx, tanim=None, gates=None):
     """slot names of the tile's cells, [row * 2 + column].  tanim: tile ->
     its timer (plates, loose floors, spikes; slicers: 2 shut), gates: id ->
@@ -173,10 +188,7 @@ def tile_cells(lv, ri, idx, tanim=None, gates=None):
     left = tl[idx - 1] & 15 if c else T_FLOOR
     a = tanim.get(idx, 0)
     n = ["BLANK"] * 8
-    # the floor on the left stands 2 lines higher: a plate that is up, a
-    # loose floor that shakes
-    la = tanim.get(idx - 1, 0)
-    up = bool(c) and (left in (T_PLATE, T_DROP) and not la or left == T_LOOSE and la & 1)
+    up = c > 0 and raised(tl, idx - 1, tanim)           # the floor on the left
     begins = not (BAND[left] or left == T_WALL)         # no floor on the left
     if DECOR[t]:
         if m == DECO["t"]:
@@ -226,14 +238,10 @@ def tile_cells(lv, ri, idx, tanim=None, gates=None):
     # what the tile on the left spills into this one
     if c and t != T_WALL:
         if left == T_WALL:      # its side, in shadow: down to the ground
-            rn, r2 = ri + 1, r + 1
-            if r2 > 2:
-                rn, r2 = lv["links"][ri][3], 0
-            down = lv["tiles"][rn - 1][r2 * 10 + c - 1] & 15 if rn else T_EMPTY
             for k in range(4):
                 if n[k * 2] in ("BLANK", "DECO_A", "DECO_C"):
                     n[k * 2] = "SIDE_O" if k & 1 else "SIDE_E"
-                    if k == 3 and down != T_WALL:
+                    if k == 3 and below(lv, ri, idx - 1) != T_WALL:
                         n[k * 2] = "SIDE_B"
         elif BAND[left] and not BAND[t]:
             n[6] = "PLATERE" if up else "FLOORRE"
@@ -252,10 +260,10 @@ def room_cells(lv, ri, tanim=None, gates=None):
     return g
 
 
-# a gate ends aslant, along its crossbars: the first of its three bars stands
-# at the front of the floor, the last further back.  Lines that each of the
-# card's pixels goes on after the last line the gate fills
-GATE_END = [10, 10, 10, 8, 8, 6]
+# a gate ends aslant, along a crossbar that lies on the floor from its front to
+# its back edge.  Lines that each of the card's pixels goes on after the last
+# line the gate fills
+GATE_END = [10, 10, 8, 5, 3, 0]
 
 
 def gate_rows(pos, floor):
@@ -273,10 +281,18 @@ def gate_rows(pos, floor):
 
 
 # ---- the side of a wall, in the tile on its right -----------------------------
+COVERS = (T_WALL, T_PILLAR, T_EXIT)     # what stands in front of a wall's side
+
+
 def beside_wall(lv, ri, idx):
     """the side of the wall on the left shows behind this tile's own cards"""
     tl = lv["tiles"][ri]
-    return idx % 10 > 0 and tl[idx - 1] & 15 == T_WALL and tl[idx] & 15 not in (T_WALL, T_PILLAR, T_EXIT)
+    return idx % 10 > 0 and tl[idx - 1] & 15 == T_WALL and tl[idx] & 15 not in COVERS
+
+
+def over_wall(lv, ri, idx):
+    """the floor that ends at this tile lies on a wall, and its side shows"""
+    return below(lv, ri, idx - 1) == T_WALL and below(lv, ri, idx) not in COVERS
 
 
 def in_front(art, side):
@@ -286,17 +302,44 @@ def in_front(art, side):
             for row, back in zip(art, side)]
 
 
-def on_floor(name, art, foot):
-    """the foot of a wall's side over the floor card `name`, down to the
+def over_floor(name, art, what, edge):
+    """what comes from the left over the floor card `name`, down to the
     slanted edge where the floor begins"""
+    own = [[x >= e for x in range(6)] for e in edge]
+    if name in ("SPKHALFF_L", "SPKOUTF_L"):     # spikes: in front of it, with
+        spikes = [[p if p == 3 and y < 10 else 0 for p in row] for y, row in enumerate(art)]
+        what = in_front(spikes, what)           # their shaded side (right)
+        own = [[o or x > 0 and row[x - 1] for x, o in enumerate(orow)] for row, orow in zip(spikes, own)]
+    return [[p if o else f for p, f, o in zip(row, frow, orow)] for row, frow, orow in zip(art, what, own)]
+
+
+def on_floor(name, art, foot):
+    """the foot of a wall's side over the floor card `name`"""
     edge = cocoart.floor_edge()
     if name in ("PLATELS", "LOOSEUPLS"):    # it stands 2 lines higher
         foot, edge = foot[2:] + foot[:2], edge[2:] + [0, 0]
-    if name in ("SPKHALFF_L", "SPKOUTF_L"):     # spikes: in front of the foot
-        spikes = [[p if p == 3 and y < 10 else 0 for p in row] for y, row in enumerate(art)]
-        foot = in_front(spikes, foot)
-    return [[f if x < e else p for x, (p, f) in enumerate(zip(row, frow))]
-            for row, frow, e in zip(art, foot, edge)]
+    return over_floor(name, art, foot, edge)
+
+
+# the left floor cards of the tiles that have their own
+OWN_FLOOR = ("LOOSE_L", "LOOSEUPLS", "DEBRIS_L", "SPKINF_L", "SPKHALFF_L", "SPKOUTF_L", "PLATELS")
+
+
+def on_raised(name, art, end):
+    """the end of a raised floor on the left over the floor card `name`: a
+    dark seam between the two (PLATERS: the same over a plain floor)"""
+    edge = cocoart.floor_edge()
+    edge = edge[2:4] + edge[2:]
+    if name in ("PLATELS", "LOOSEUPLS"):    # raised too: one front edge
+        edge[10:] = [0] * 6
+    return over_floor(name, art, end, edge)
+
+
+def on_side(art, side):
+    """the end of a floor, with the side of the wall under it: the stone of
+    the side card's last two lines, up to the floor's slanted end"""
+    return [[p or (s if x >= e else 0) for x, (p, s) in enumerate(zip(row, side[14 + y % 2]))]
+            for y, (row, e) in enumerate(zip(art, cocoart.side_top()))]
 
 
 _ART = {}
@@ -328,14 +371,18 @@ def room_pixels(lv, ri, tanim=None, gates=None, animph=0):
     g = room_cells(lv, ri, tanim, gates)
     for cr in range(12):
         for cc in range(20):
-            name = g[cr][cc]
+            name, idx = g[cr][cc], cr // 4 * 10 + cc // 2
             card = art(name, theme, animph)
-            if not cc & 1 and not (name == "BLANK" or name in SIDES) and beside_wall(lv, ri, cr // 4 * 10 + cc // 2):
+            if not cc & 1 and not (name == "BLANK" or name in SIDES) and beside_wall(lv, ri, idx):
                 k = cr & 3
                 if k == 3:
                     card = on_floor(name, card, art("SIDE_F", theme))
                 else:
                     card = in_front(card, art(SIDES[k & 1], theme))
+            elif name in ("FLOORRE", "PLATERE") and over_wall(lv, ri, idx):
+                card = on_side(card, art("SIDE_O", theme))
+            elif name in OWN_FLOOR and cc and raised(lv["tiles"][ri], idx - 1, tanim):
+                card = on_raised(name, card, art("PLATERE", theme))
             put(cr, cc, card)
     for idx, t in enumerate(lv["tiles"][ri]):
         if t & 15 == T_GATE:
