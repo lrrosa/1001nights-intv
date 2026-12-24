@@ -3,20 +3,25 @@
 Compare the rooms the CoCo build draws (src/render.s, run in XRoar) with the
 ones tools/render.py draws, pixel by pixel.
 
-    python coco/tools/checkrooms.py [LEVEL...]          (default: all 12)
+    python coco/tools/checkrooms.py [LEVEL...]
+
+LEVEL: a number or a level's file (default: all 12, and tests/levels/full.txt).
 
 In every room: as the prince enters it, with every gate and door half open,
 then with each trap, plate and loose floor in each of its states, one tile
 at a time (dyn_redraw), and gone; its flames and potions in each frame.
 Then gates in every position, rooms made at random (the level editor can put
-side by side what the 12 levels do not) and the line of hit points.
+side by side what the 12 levels do not) and the line of hit points.  Last, the
+prince at the start and every guard at his post, against preview.py's.
 """
 import os, random, sys
 from concurrent.futures import ProcessPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import preview         # noqa: E402
 import render          # noqa: E402
+import sprites         # noqa: E402
 import xrtest          # noqa: E402
 from levels import (DECO, T_DEBRIS, T_DROP, T_EXIT, T_GATE, T_LOOSE, T_PLATE, T_POTION,  # noqa: E402
                     T_SLICER, T_SPIKES, T_SWORD, T_WALL)
@@ -47,7 +52,6 @@ def sums(data):
 
 
 RANDOM_ROOMS = 10               # per level
-LISTS_MAX = 16                  # flames and potions in a room (AR_MAX)
 
 
 def pack(rows):
@@ -57,25 +61,20 @@ def pack(rows):
 
 def random_room(rnd, ids):
     """30 tiles, many of them walls"""
-    out, anims = [], 0
+    out = []
     for _ in range(30):
         t = T_WALL if rnd.random() < 0.25 else rnd.randrange(15)
         m = rnd.choice(ids) if t in (T_GATE, T_EXIT) else rnd.randrange(4) if t == T_POTION \
             else rnd.choice(list(DECO.values())) if render.DECOR[t] else 0
-        if t == T_POTION or render.DECOR[t] and m == DECO["t"]:
-            if anims == LISTS_MAX:
-                t = m = 0
-            else:
-                anims += 1
         out.append(m << 4 | t)
     return out
 
 
 def check_level(n):
     """differences found in level n: list of texts; rooms, pictures compared"""
-    lv = render.load(n)
+    lv, gm = xrtest.level_game(n)
+    name = os.path.basename(str(n))
     bad, pics = [], 0
-    gm = xrtest.Game(n)
     try:
         g, sym = gm.g, gm.sym
         clean = sym["CLEAN"] + SKIP * 32
@@ -92,8 +91,8 @@ def check_level(n):
             if g.read(0x20, 4) != sums(want):
                 got = g.read(clean, len(want))
                 k = [i for i in range(len(want)) if got[i] != want[i]]
-                bad.append("level %d room %d, %s: %d bytes differ, first at line %d byte %d (%02x, not %02x)"
-                           % (n, ri + 1, what, len(k), k[0] // 32 + SKIP, k[0] % 32, got[k[0]], want[k[0]]))
+                bad.append("level %s room %d, %s: %d bytes differ, first at line %d byte %d (%02x, not %02x)"
+                           % (name, ri + 1, what, len(k), k[0] // 32 + SKIP, k[0] % 32, got[k[0]], want[k[0]]))
 
         ids = sorted(lv["gates"])
         rest = {i: (24 if lv["gates"][i][2] else 0) for i in ids}
@@ -144,7 +143,7 @@ def check_level(n):
                             if lv["tiles"][ri][j] == lv["tiles"][ri][idx]:
                                 gm.call("dyn_redraw", a=j)
                         compare(ri, "gate %d at %d" % (gid, pos), gates={**half, gid: pos})
-        rnd = random.Random(n)
+        rnd = random.Random(name)
         for k in range(RANDOM_ROOMS):
             ri = k % len(lv["rooms"])
             keep = lv["tiles"][ri]
@@ -175,15 +174,44 @@ def check_level(n):
             gm.call("status_draw")
             pics += 1
             if g.read(sym["CLEAN"], SKIP * 32) != pack(render.status_pixels(hp, most, ghp if k else 0, gmost)):
-                bad.append("level %d: %d of %d hit points, the guard %d of %d%s, are not drawn as they should"
-                           % (n, hp, most, ghp, gmost, "" if k else " (not there)"))
+                bad.append("level %s: %d of %d hit points, the guard %d of %d%s, are not drawn as they should"
+                           % (name, hp, most, ghp, gmost, "" if k else " (not there)"))
+        # the prince at the start, the guards where the level has them
+        srn, sidx, sdir = lv["start"]
+        for ri, gd in enumerate(lv["guards"]):
+            if not gd and ri + 1 != srn:
+                continue
+            enter(ri, rest)
+            gm.call("enter_room")
+            want = render.room_pixels(lv, ri, {}, rest)
+            tl = lv["tiles"][ri]
+            if gd:
+                gm.poke("gch+%d" % sym["O_FRAME"], sprites.NAMES.index("GUARD"))
+                preview.person(want, tl, "GUARD", (gd & 63) - 1, bool(gd & 128),
+                               preview.guard_colours(lv["guard"], gd & 64, lv["flags"] & 2))
+            gm.poke("pon", ri + 1 == srn)
+            if ri + 1 == srn:
+                x, y = sidx % 10 * 16 + 8, sidx // 10 * 32 + 28
+                gm.poke("px", x >> 8, x)
+                gm.poke("py", y >> 8, y)
+                gm.poke("prow", sidx // 10)
+                gm.poke("pdir", sdir)
+                gm.poke("pframe", sprites.NAMES.index("STAND"))
+                preview.person(want, tl, "STAND", sidx, bool(sdir))
+            gm.call("draw_frame")
+            pics += 1
+            got = g.read(int.from_bytes(gm.read("back", 2), "big") + SKIP * 32, (192 - SKIP) * 32)
+            if got != pack(want[SKIP:]):
+                k = next(i for i, (a, b) in enumerate(zip(got, pack(want[SKIP:]))) if a != b)
+                bad.append("level %s room %d: its people are not drawn as they should, first at line %d byte %d"
+                           % (name, ri + 1, k // 32 + SKIP, k % 32))
     finally:
         gm.close()
     return bad, len(lv["rooms"]), pics
 
 
 def main():
-    ls = [int(a) for a in sys.argv[1:]] or range(1, render.NUM_LEVELS + 1)
+    ls = xrtest.levels_asked(sys.argv[1:])
     with ProcessPoolExecutor(xrtest.JOBS) as ex:
         res = list(ex.map(check_level, ls))
     bad = [b for r in res for b in r[0]]

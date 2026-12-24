@@ -153,7 +153,7 @@ init_level
         clr     gch+O_ON
         ldx     #gdead+1        ; every guard alive again
 3       clr     ,x+
-        cmpx    #gdead+17
+        cmpx    #gdead+1+MAX_ROOMS
         blo     3b
         jmp     objects_init
 

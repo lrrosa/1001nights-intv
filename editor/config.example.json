@@ -4,5 +4,9 @@
   "exec": "../../exec.bin",
   "grom": "../../grom.bin",
   "jzintv_args": ["-z3"],
+  "asm6809": "../../asm6809/asm6809.exe",
+  "xroar": "../../xroar/xroar.exe",
+  "xroar_machine": "cocous",
+  "xroar_args": [],
   "port": 8611
 }

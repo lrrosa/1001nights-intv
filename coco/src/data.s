@@ -95,6 +95,7 @@ LOOSE_DELAY  equ     15      ; ticks a loose floor shakes
 GATE_PERIOD  equ     10      ; lines of the gate's pattern
 NUM_LEVELS   equ     12
 
+MAX_ROOMS    equ     31      ; in a level
 ; the level being played (level_block)
 lv_rooms     equ     $C280
 lv_start     equ     $C281
@@ -103,15 +104,15 @@ lv_sdir      equ     $C283
 lv_skill     equ     $C284
 lv_flags     equ     $C285
 lv_theme     equ     $C286
-lv_name      equ     $C288
-GUARD_ROOMS  equ     $C2A0
-GATE_INFO    equ     $C2B0
-ROOM_LINKS   equ     $C2E0
-ROOM_TILES   equ     $C320
-LANDS        equ     $C500
-CELLS        equ     $C560
-ROOMRAM      equ     $C650
-RNDBUF       equ     $C780
+lv_name      equ     $C287
+LANDS        equ     $C29D
+GATE_INFO    equ     $C31E
+ROOM_LINKS   equ     $C34E
+GUARD_ROOMS  equ     $C3CA
+ROOM_TILES   equ     $C3E9
+CELLS        equ     $C78B
+ROOMRAM      equ     $C87B
+RNDBUF       equ     $C9BC
 CARDS        equ     $F040
 ; card slots (render.py)
 C_BLANK      equ     0
@@ -621,29 +622,29 @@ VOLTAB
         fcb     $68,$F4,$5C,$F8,$50,$E0,$48,$F4,$3C,$F4,$2C,$F8,$1C,$F4,$04,$F8
 
 ; the screens' data (screen_data)
-SCRDATA      equ     $CF80
-FONT         equ     $CF80
-TEXT_COL     equ     $D280
-TEXT_COL_END equ     $D2A8
-TXT_TITLE    equ     $D2A8
-TXT_STORY1   equ     $D2E3
-TXT_STORY2   equ     $D369
-TXT_HELP     equ     $D3F6
-TXT_LEVEL    equ     $D4A5
-TXT_OVER     equ     $D4B1
-TXT_END1     equ     $D4F7
-TXT_END2     equ     $D583
-MSG_LIFE     equ     $D5BB
-MSG_FEATHER  equ     $D5CF
-MSG_SWORD    equ     $D5E3
-MSG_CONT     equ     $D5F7
-MSG_PAUSED   equ     $D604
-MSG_MINS     equ     $D60C
-MSG_MIN1     equ     $D61B
-TTL_LINES    equ     $D629
-TTL_FONT     equ     $D64A
-NOTES        equ     $D6C2
-TUNE_TITLE   equ     $D6D8
+SCRDATA      equ     $D1BC
+FONT         equ     $D1BC
+TEXT_COL     equ     $D4BC
+TEXT_COL_END equ     $D4E4
+TXT_TITLE    equ     $D4E4
+TXT_STORY1   equ     $D51F
+TXT_STORY2   equ     $D5A5
+TXT_HELP     equ     $D632
+TXT_LEVEL    equ     $D6E1
+TXT_OVER     equ     $D6ED
+TXT_END1     equ     $D733
+TXT_END2     equ     $D7BF
+MSG_LIFE     equ     $D7F7
+MSG_FEATHER  equ     $D80B
+MSG_SWORD    equ     $D81F
+MSG_CONT     equ     $D833
+MSG_PAUSED   equ     $D840
+MSG_MINS     equ     $D848
+MSG_MIN1     equ     $D857
+TTL_LINES    equ     $D865
+TTL_FONT     equ     $D886
+NOTES        equ     $D8FE
+TUNE_TITLE   equ     $D914
 
 ; packs, by theme and by level
 TPACKS  fdb     TPACK0,TPACK1,TPACK2

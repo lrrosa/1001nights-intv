@@ -69,6 +69,11 @@ Needs Python 3 with Pillow and [asm6809](https://www.6809.org.uk/asm6809/).
 sh coco/build.sh          # -> coco/build/nights.bin, nights.dsk, nights.cas
 ```
 
+The [level editor](../editor/README.md) builds the game with other levels and
+campaigns. It calls `generate()` of `tools/mkdata.py`, which refuses more
+levels than fit, and assembles with `-d TEST_GAME=1` to try a level: the game
+then begins in level 1, without the title.
+
 ## What it reuses from the Intellivision version
 
 `tools/mkdata.py` makes `src/data.s` and `src/data_hi.s` from the
@@ -127,7 +132,8 @@ floor card, down to the slanted edge where the floor begins.
 
 A tile that changes is drawn again into the clean copy of the room, only
 the cells that differ, and copied from there into each screen buffer as
-that one is drawn. A drunk potion, a taken sword, a fallen floor and its
+that one is drawn (the whole screen, when more than 14 areas change at once).
+A drunk potion, a taken sword, a fallen floor and its
 rubble change the level's tiles, which are in RAM, so they stay that way
 until the level restarts.
 
@@ -151,7 +157,9 @@ sprinkles about 40% more on plain wall tiles, the same ones in every build.
 
 `tools/artsheet.py` draws rooms and frames without the emulator
 (`coco/build/artsheet.png`, `artframes.png`), to try art quickly;
-`tools/font.py` draws the text font.
+`tools/font.py` draws the text font. `tools/preview.py` draws a room for the
+level editor, with the prince and the guard, and has the colours a television
+makes of the pixels (`TV`, measured in XRoar).
 
 ## Screen
 
@@ -201,17 +209,17 @@ vectors at $BFF2.
 |---------------|----------------------------------------------------------|
 | $0000–$00FF   | direct page variables                                    |
 | $010C         | IRQ jump (for SAMs that read the ROM's vectors)          |
-| $0230–$02B8   | what the falling slab covers, dead guards, guard rects, game and screen variables |
+| $0230–$02DE   | what the falling slab covers, guard rects, game and screen variables, dead guards |
 | $0280–$0346   | (at start) a frame's lines while its masks are made      |
 | $0350–$035C   | sound state, page flip timing                            |
 | up to $03FF   | stack (grows down from $0400)                            |
 | $0400–$4BFF   | two screens and the clean room copy (6K each)            |
-| $4C00–$7D93   | code and tables (up to $7FFF: about 600 bytes free)      |
+| $4C00–$7DAA   | code and tables (up to $7FFF: about 600 bytes free)      |
 | $8000–$C276   | character frames, pixels and masks (their table at $BF00, past it at $C000) |
-| $C280         | the level being played                                   |
-| $C560–$C77F   | the room's cards, its traps, doors and flames            |
-| $C780–$CF7F   | noise for the sound (an LFSR, made at start)             |
-| $CF80–$EA65   | fonts, texts and tune; the 12 levels and 3 card sets, packed |
+| $C280–$C78A   | the level being played, up to 31 rooms                   |
+| $C78B–$C9BB   | the room's cards, its traps, doors and flames            |
+| $C9BC–$D1BB   | noise for the sound (an LFSR, made at start)             |
+| $D1BC–$ECA9   | fonts, texts and tune; the 12 levels and 3 card sets, packed |
 | $F040–$FAFF   | the cards in use (86 of 32 bytes)                        |
 | $FB00–$FEFF   | tables made at start: masks, mirrored bytes, the guard's colours |
 
@@ -222,6 +230,10 @@ their masks are worked out at start, which halves them. Levels, cards and
 screen data are packed by `tools/pack.py` (LZ77, described there).
 `mkdata.py` reports how much of that space is used and stops when something
 does not fit.
+
+Only the level being played is unpacked, so a level can be as big as on the
+Intellivision (31 rooms, 32 loose floors and potions, 16 gates). What is
+smaller is the whole game: the `.bin` has room for about 14 levels of 15 rooms.
 
 ## Tests
 
@@ -254,14 +266,21 @@ Three more check the whole game:
 
 ```sh
 python coco/tools/checkrooms.py    # what the game draws, pixel by pixel, against render.py
-python coco/tools/play.py          # plays the 12 levels from start to exit, fighting the guards
+python coco/tools/play.py          # plays every level from start to exit, fighting the guards
 python coco/tools/checktune.py     # records the tune and compares every note's pitch
 ```
 
 `checkrooms.py` compares every room of the 12 levels with each trap in each
-of its states, gates in every position and the line of hit points. It also
+of its states, gates in every position, the line of hit points, and the
+prince and the guards where they start (against `preview.py`). It also
 makes up rooms at random, since the level editor can put side by side what
 the 12 levels do not.
+
+`checkrooms.py` and `play.py` take a thirteenth level too,
+`tests/levels/full.txt`, with as much as a level can have: 31 rooms, 32 loose
+floors, 16 gates, a room with 30 torches and one with 20 slicers that move
+together. They also take a level's number or file (`play.py
+mylevels/level-1.txt`), which the level editor's `core.py` builds.
 
 `play.py` finds its way with the rules of the Intellivision's level checker
 (`tools/check.py`) and takes a few liberties, listed at the top of the

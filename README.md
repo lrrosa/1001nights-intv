@@ -59,7 +59,8 @@ jzintv -e ../jzintv/rom/miniexec.bin -g ../jzintv/rom/minigrom.bin build/nights.
 Double-click `editor.bat` (Windows) or run `./editor.sh` (Linux, macOS); it
 opens `http://127.0.0.1:8611/`. Open the level `mylevels/level-1.txt` for a
 complete example: 21 rooms with plate-linked gates, traps and a sword to
-find. Details in [editor/README.md](editor/README.md).
+find. It also draws, tests and builds levels for the
+[CoCo version](coco/README.md). Details in [editor/README.md](editor/README.md).
 
 ## Making a release
 

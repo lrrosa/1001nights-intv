@@ -69,11 +69,17 @@ def tape(b):
     return out + block(0xFF, b"")
 
 
-def main():
-    b = open(os.path.join(BUILD, "nights.bin"), "rb").read()
+def make(folder):
+    """nights.dsk and nights.cas next to the nights.bin in this folder"""
+    with open(os.path.join(folder, "nights.bin"), "rb") as f:
+        b = f.read()
     for name, data in (("nights.dsk", disk(b)), ("nights.cas", tape(b))):
-        with open(os.path.join(BUILD, name), "wb") as f:
+        with open(os.path.join(folder, name), "wb") as f:
             f.write(data)
+
+
+def main():
+    make(BUILD)
     print("build/nights.dsk, build/nights.cas")
 
 

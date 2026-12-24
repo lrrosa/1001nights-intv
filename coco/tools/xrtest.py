@@ -59,9 +59,18 @@ def find_xroar():
     return "xroar"
 
 
-def symbols():
+def command(xroar, machine="cocous"):
+    """how to start XRoar.  Run it in its own folder: it takes the ROMs from
+    `roms` there (a path with a drive letter breaks -rompath)"""
+    cmd = [xroar, "-machine", machine, "-ram", "64"]
+    if os.path.isdir(os.path.join(os.path.dirname(xroar), "roms")):
+        cmd += ["-rompath", "roms"]
+    return cmd
+
+
+def symbols(build=BUILD):
     sym = {}
-    for ln in open(os.path.join(BUILD, "nights.sym")):
+    for ln in open(os.path.join(build, "nights.sym")):
         p = ln.split()
         if len(p) == 3 and p[1] == "equ":
             sym[p[0]] = int(p[2])
@@ -155,8 +164,9 @@ class Gdb:
 class Game:
     """the build running in an XRoar of its own, stopped at a breakpoint"""
 
-    def __init__(self, level=1, machine="cocous", show=False, tape=None):
-        self.sym = symbols()
+    def __init__(self, level=1, machine="cocous", show=False, tape=None, build=BUILD, xroar=None):
+        self.build, self.xroar = build, xroar or find_xroar()
+        self.sym = symbols(build)
         for k in range(3):
             try:
                 self.start(level, machine, show, tape)
@@ -167,10 +177,8 @@ class Game:
 
     def start(self, level, machine, show, tape):
         port = free_port()
-        xroar = find_xroar()
-        cmd = [xroar, "-machine", machine, "-ram", "64", "-rompath", "roms",
-               "-gdb", "-gdb-port", str(port),
-               "-run", os.path.abspath(os.path.join(BUILD, "nights.bin"))]
+        cmd = command(self.xroar, machine) + [
+            "-gdb", "-gdb-port", str(port), "-run", os.path.abspath(os.path.join(self.build, "nights.bin"))]
         if tape:
             if os.path.exists(tape):
                 os.remove(tape)
@@ -180,8 +188,9 @@ class Game:
             # as fast as possible once the program starts
             cmd[1:1] = ["-ui", "null", "-ao", "null",
                         "-trap", "pc=%d" % self.sym["start"], "-trap-no-ratelimit"]
-        self.proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                     cwd=os.path.dirname(xroar) or None)
+        self.proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL,
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                     cwd=os.path.dirname(self.xroar) or None)
         try:
             self.g = Gdb(port)
             self.g.s.settimeout(60)
@@ -283,6 +292,32 @@ def render(vram, path):
                 px[xb * 8 + k * 2, y] = c
                 px[xb * 8 + k * 2 + 1, y] = c
     img.resize((512, 384), Image.NEAREST).save(path)
+
+
+def level_game(what):
+    """a level (as render.load gives it) and a Game that begins in it: one of
+    the game's, by its number, or the one in a file, built by the editor"""
+    import render
+    if isinstance(what, int):
+        return render.load(what), Game(what)
+    sys.path.append(os.path.join(os.path.dirname(COCO), "editor"))
+    import core
+    with open(what, encoding="utf-8") as f:
+        text = f.read()
+    # (a folder for each tool, so that two of them can run at the same time)
+    name = "-".join(core.slug(os.path.splitext(os.path.basename(f))[0]) for f in (sys.argv[0], what))
+    r = core.build([dict(text=text)], name, test=True, machine=core.COCO)
+    if not r["ok"]:
+        raise Failed("\n".join(r["errors"]))
+    return render.more_bricks(core.LV.convert(what, 1, text), 1), Game(1, build=r["dir"])
+
+
+def levels_asked(args):
+    """what level_game takes, from a command line: numbers and files (none:
+    the game's levels, and the one with as much as a level can have)"""
+    import render
+    return [int(a) if a.isdigit() else a for a in args] or \
+        [*range(1, render.NUM_LEVELS + 1), os.path.join(COCO, "tests", "levels", "full.txt")]
 
 
 def run_script(script, prefix=None, machine="cocous", show=False, tape=None, out=print):

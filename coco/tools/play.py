@@ -2,7 +2,9 @@
 """
 Play the levels in XRoar, from the start to the exit door.
 
-    python coco/tools/play.py [LEVEL...] [-v]           (default: all 12)
+    python coco/tools/play.py [LEVEL...] [-v]
+
+LEVEL: a number or a level's file (default: all 12, and tests/levels/full.txt).
 
 The route comes from tools/check.py's rules (World.moves: walk, jump, running
 jump, climb, drop...), plates and gates included; the keys are pressed as a
@@ -39,10 +41,9 @@ class Guard(Exception):
 class Player:
     def __init__(self, n, verbose=False):
         self.n, self.verbose = n, verbose
-        self.lv = render.load(n)
+        self.lv, self.gm = xrtest.level_game(n)
         self.w = check.World(self.lv)
         self.at = {rn: g for g, rn in self.w.pos.items()}       # room -> its place
-        self.gm = xrtest.Game(n)
         self.gm.poke("hassword", 1)
         self.fights, self.fighting = [], False
         self.log, self.ticks, self.rooms, self.moves = [], 0, set(), 0
@@ -414,12 +415,12 @@ def play(arg):
         p = Player(n, verbose)
         p.play()
         ok, what = True, ""
-    except (Lost, xrtest.Failed) as e:
+    except (Lost, xrtest.Failed, OSError) as e:
         ok, what = False, ": %s" % e
     finally:
         if p:
             p.gm.close()
-    s = "level %2d  %s" % (n, "done" if ok else "FAILED" + what)
+    s = "level %2s  %s" % (os.path.basename(str(n)), "done" if ok else "FAILED" + what)
     if p:
         s += "  (%d moves, %d of %d rooms, %d guards%s; %d ticks, %d late%s, a new room in %.1f fields)" % (
             p.moves, len(p.rooms), len(p.lv["rooms"]), len(p.fights),
@@ -430,7 +431,7 @@ def play(arg):
 
 
 def main():
-    ls = [int(a) for a in sys.argv[1:] if a.isdigit()] or list(range(1, render.NUM_LEVELS + 1))
+    ls = xrtest.levels_asked([a for a in sys.argv[1:] if a != "-v"])
     verbose = "-v" in sys.argv
     if len(ls) == 1:
         res = [play((ls[0], verbose))]

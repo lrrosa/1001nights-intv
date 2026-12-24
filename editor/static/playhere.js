@@ -134,8 +134,11 @@ const Play = (() => {
     await open(r.build, c.name || "");
   }
 
+  // (jzIntv only: the CoCo version has no player in the page)
+  function show(on) { for (const el of $$(".webplayer")) el.hidden = !on; }
+
   function init(enabled) {
-    for (const el of $$(".webplayer")) el.hidden = !enabled;
+    show(enabled);
     if (!enabled) return;
     addEventListener("message", onMessage);
     const d = $("#dlgPlay");
@@ -168,5 +171,5 @@ const Play = (() => {
     d.addEventListener("pointerup", e => { if (!e.target.closest("input, button, summary, a, label")) frame().focus(); });
   }
 
-  return { init, level, campaign };
+  return { init, show, level, campaign };
 })();

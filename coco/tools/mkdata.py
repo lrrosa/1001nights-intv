@@ -4,10 +4,11 @@
 
 Builds coco/src/data.s and data_hi.s (asm6809) from the Intellivision
 sources, so the levels, the character frames, the animation sequences, the
-sounds and the texts stay one source:
+sounds and the texts stay one source (the level editor calls generate() with
+levels of its own):
 
   * levels: levels/levelNN.txt (tools/levels.py), each one a block of tiles,
-    links, gates, guards (LV_xxx below), packed (pack.py)
+    links, gates, guards (LV_PARTS below), packed (pack.py)
   * cards: tools/render.py's slots, a set for each theme, packed.  A card is
     6 px x 16 lines of the CoCo's 128x192 4-colour (artifact) screen
   * frames: tools/sprites.py frames (16x32, body-part labels), redrawn by
@@ -65,15 +66,25 @@ KINDMAP = [(0, 1, 2, 3), (0, 3, 2, 1), (0, 2, 2, 1), (0, 1, 2, 1), (0, 3, 2, 2),
 # the tables at $FB00
 HI_ROOM = 0x4C00 - 0x0E00
 FRAME_TAB_AT = 0xBF00
-LV_AT = 0xC280                  # the level being played (LEVEL_BLOCK)
-LV_SIZE = 0x2E0
 CARDS_AT = 0xFB00 - 32 * len(render.SLOTS)
-# after the level: what the game keeps for the room (render.s), noise bytes
+# the level being played (level_block): its parts and their sizes, enough for
+# the biggest level that tools/levels.py takes
+LV_AT = 0xC280
+MAX_ROOMS, MAX_LOOSE = 31, 32
+LV_PARTS = [("lv_rooms", 1), ("lv_start", 1), ("lv_sidx", 1), ("lv_sdir", 1), ("lv_skill", 1),
+            ("lv_flags", 1), ("lv_theme", 1), ("lv_name", 1 + 20 + 1),
+            ("LANDS", MAX_LOOSE * 4 + 1), ("GATE_INFO", 16 * 3), ("ROOM_LINKS", MAX_ROOMS * 4),
+            ("GUARD_ROOMS", MAX_ROOMS), ("ROOM_TILES", MAX_ROOMS * 30)]     # (this order packs best)
+# after it: what the game keeps for the room (render.s), noise bytes
 # (sound.s), the screens' data (screen_data), the packs
-CELLS_AT = LV_AT + LV_SIZE      # 240: the card in each cell
-ROOMRAM_AT = CELLS_AT + 240     # lists of the room's tiles (main.s)
-RNDBUF_AT = 0xC780              # 2K
+CELLS_AT = LV_AT + sum(size for _, size in LV_PARTS)    # 240: the card in each cell
+ROOMRAM_AT = CELLS_AT + 240     # 321: lists of the room's tiles, SLAB_PAT the last
+RNDBUF_AT = ROOMRAM_AT + 321    # 2K
 SCRDATA_AT = RNDBUF_AT + 0x800
+
+
+class DataError(Exception):
+    """something the CoCo has no room for, or that it cannot do"""
 
 
 def outline_mask(pix):
@@ -100,49 +111,41 @@ def bandtab():
 
 
 # ---- levels ------------------------------------------------------------------
-# a level as the game plays it, at LV_AT: offset of each part
-LEVEL_BLOCK = [("lv_rooms", 0), ("lv_start", 1), ("lv_sidx", 2), ("lv_sdir", 3),
-               ("lv_skill", 4), ("lv_flags", 5), ("lv_theme", 6), ("lv_name", 8),
-               ("GUARD_ROOMS", 32), ("GATE_INFO", 48), ("ROOM_LINKS", 96),
-               ("ROOM_TILES", 160), ("LANDS", 640)]
-MAX_ROOMS = 16
+MAX_LEVELS = 64                 # game.s load_level: LPACKS by a signed byte
 
 
-def level_block(n):
-    """level n: rooms, start (room, tile, facing left), guard skill, flags
-    (1 keeps the sword, 2 the sorcerer), theme; the name (text column,
-    letters, 0); per room its guard (0 none, tile + 1, $80 facing left, $40
-    strong); per gate id: room (0 none), tile, 1 exit door | $80 open; per
-    room its left, right, upper, lower neighbour (0 none); per room 30
-    tiles (type | modifier << 4); then per loose floor: room, tile, and
-    where it lands: room (0 nowhere), tile; 0 ends"""
-    lv = render.load(n)
-    b = bytearray(640)
-    nr = len(lv["rooms"])
-    if nr > MAX_ROOMS:
-        raise SystemExit("level %d: %d rooms, the CoCo has room for %d" % (n, nr, MAX_ROOMS))
-    b[0:7] = [nr, *lv["start"], lv["guard"], lv["flags"], lv["theme"]]
+def missing_letters(name):
+    """what a level's name has and the CoCo's font does not: it shows blank"""
+    return "".join(sorted(set(name) - set(font.glyphs())))
+
+
+def level_block(lv):
+    """a level (render.load) as the game plays it, LV_PARTS: rooms, start
+    (room, tile, facing left), guard skill, flags (1 keeps the sword, 2 the
+    sorcerer), theme; the name (text column, letters, 0); per loose floor:
+    room, tile, and where it lands: room (0 nowhere), tile; 0 ends; per gate
+    id: room (0 none), tile, 1 exit door | $80 open; per room its left,
+    right, upper, lower neighbour (0 none); per room its guard (0 none, tile
+    + 1, $80 facing left, $40 strong); per room 30 tiles (type | modifier <<
+    4), only the rooms there are"""
     name = lv["name"].encode("ascii")
-    b[8:9 + len(name)] = bytes([(20 - len(name)) // 2]) + name
-    b[32:32 + nr] = lv["guards"]
+    gates = [0] * 48
     for gid, (rn, idx, op, ch) in lv["gates"].items():
-        b[48 + gid * 3:51 + gid * 3] = [rn, idx, (1 if ch == "E" else 0) | (0x80 if op else 0)]
-    for ri in range(nr):
-        b[96 + ri * 4:100 + ri * 4] = lv["links"][ri]
-        b[160 + ri * 30:190 + ri * 30] = lv["tiles"][ri]
-    for src, land in lv["objs"]:
-        if lv["tiles"][(src >> 8) - 1][src & 255] & 15 != levels.T_LOOSE:
-            continue
-        if land:
-            t = lv["tiles"][(land >> 8) - 1][land & 255] & 15
-            if t not in (levels.T_FLOOR, levels.T_BONES, levels.T_DEBRIS):
-                raise SystemExit("level %d room %d tile %d: a loose floor lands on tile type %d "
-                                 "(not in the CoCo port yet)" % (n, land >> 8, land & 255, t))
-        b += bytes([src >> 8, src & 255, land >> 8, land & 255])
-    b.append(0)
-    if len(b) > LV_SIZE:
-        raise SystemExit("level %d: %d bytes, room for %d" % (n, len(b), LV_SIZE))
-    return bytes(b)
+        gates[gid * 3:gid * 3 + 3] = [rn, idx, (1 if ch == "E" else 0) | (0x80 if op else 0)]
+    parts = dict(
+        lv_rooms=[len(lv["rooms"])], lv_start=[lv["start"][0]], lv_sidx=[lv["start"][1]], lv_sdir=[lv["start"][2]],
+        lv_skill=[lv["guard"]], lv_flags=[lv["flags"]], lv_theme=[lv["theme"]],
+        lv_name=bytes([(20 - len(name)) // 2]) + name,
+        LANDS=[v for src, land in lv["objs"] if lv["tiles"][(src >> 8) - 1][src & 255] & 15 == levels.T_LOOSE
+               for v in (src >> 8, src & 255, land >> 8, land & 255)],
+        GATE_INFO=gates, ROOM_LINKS=[v for ln in lv["links"] for v in ln], GUARD_ROOMS=lv["guards"],
+        ROOM_TILES=[v for tl in lv["tiles"] for v in tl])
+    b = b""
+    for part, size in LV_PARTS:
+        p = bytes(parts[part])
+        assert len(p) <= size, part
+        b += p if part == "ROOM_TILES" else p.ljust(size, b"\0")
+    return b
 
 
 # ---- texts, font, title, tune -------------------------------------------------
@@ -419,7 +422,11 @@ def fcb(vals, per=16):
             for i in range(0, len(vals), per)]
 
 
-def main():
+def generate(blocks, src):
+    """write data.s and data_hi.s, for a game of these levels (level_block),
+    into the folder src; returns how much room they take"""
+    if not 1 <= len(blocks) <= MAX_LEVELS:
+        raise DataError("%d levels, the CoCo has room for %d" % (len(blocks), MAX_LEVELS))
     out = [";; Generated by coco/tools/mkdata.py -- DO NOT EDIT", ""]
     sym = asm_symbols()
     for k in sorted(sym):
@@ -428,11 +435,14 @@ def main():
     out.append("SPR_FEET_ROW equ     %d" % sprites.FEET_ROW)
     out.append("LOOSE_DELAY  equ     15      ; ticks a loose floor shakes")
     out.append("GATE_PERIOD  equ     %d      ; lines of the gate's pattern" % cocoart.GATE_PERIOD)
-    out.append("NUM_LEVELS   equ     %d" % render.NUM_LEVELS)
+    out.append("NUM_LEVELS   equ     %d" % len(blocks))
     out.append("")
+    out.append("MAX_ROOMS    equ     %d      ; in a level" % MAX_ROOMS)
     out.append("; the level being played (level_block)")
-    for n, ofs in LEVEL_BLOCK:
-        out.append("%-12s equ     $%04X" % (n, LV_AT + ofs))
+    at = LV_AT
+    for n, size in LV_PARTS:
+        out.append("%-12s equ     $%04X" % (n, at))
+        at += size
     out.append("CELLS        equ     $%04X" % CELLS_AT)
     out.append("ROOMRAM      equ     $%04X" % ROOMRAM_AT)
     out.append("RNDBUF       equ     $%04X" % RNDBUF_AT)
@@ -497,12 +507,12 @@ def main():
     packs_at = SCRDATA_AT + len(sdata)
     packs = [("TPACK%d" % i, "the cards of the %s" % th, render.theme_cards(th))
              for i, th in enumerate(render.THEMES)]
-    packs += [("LPACK%d" % n, "level %d" % n, level_block(n)) for n in range(1, render.NUM_LEVELS + 1)]
+    packs += [("LPACK%d" % n, "level %d" % n, b) for n, b in enumerate(blocks, 1)]
     out.append("")
     out.append("; packs, by theme and by level")
     out.append("TPACKS  fdb     " + ",".join(n for n, _, _ in packs if n[0] == "T"))
     out.append("LPACKS  fdb     " + ",".join(n for n, _, _ in packs if n[0] == "L"))
-    with open(os.path.join(COCO, "src", "data.s"), "w") as f:
+    with open(os.path.join(src, "data.s"), "w") as f:
         f.write("\n".join(out) + "\n")
 
     # ---- the high data ---------------------------------------------------------
@@ -548,29 +558,38 @@ def main():
     out.append("PACKS_LOAD")
     out.append("        phase   $%04X" % packs_at)
     out.append("PACKS_HI")
-    psize = 0
+    psize = lsize = 0
     for n, desc, data in packs:
         p = pack.pack(data)
         psize += len(p)
+        lsize += len(p) if n[0] == "L" else 0
         out.append("%s  ; %s (%d -> %d bytes)" % (n, desc, len(data), len(p)))
         out += fcb(p, 20)
     out.append("PACKS_HI_END")
     out.append("        dephase")
     hi_size = total + scr_size + psize
-    if hi_size > HI_ROOM:
-        raise SystemExit("high data %d bytes, room for %d" % (hi_size, HI_ROOM))
+    free = min(HI_ROOM - hi_size, CARDS_AT - packs_at - psize)
+    if free < 0:
+        raise DataError("the levels take %d bytes, the CoCo has room for %d" % (lsize, lsize + free))
     if at > LV_AT:
         raise SystemExit("the frames end at $%04X, past the level at $%04X" % (at, LV_AT))
-    if packs_at + psize > CARDS_AT:
-        raise SystemExit("the packs end at $%04X, past the cards at $%04X" % (packs_at + psize, CARDS_AT))
     if 2 * len(sprites.NAMES) > 0xBFF2 - FRAME_TAB_AT:
         raise SystemExit("FRAME_TAB too long")
-    with open(os.path.join(COCO, "src", "data_hi.s"), "w") as f:
+    with open(os.path.join(src, "data_hi.s"), "w") as f:
         f.write("\n".join(out) + "\n")
-    print("%d levels, %d card slots, %d frames; high data %d of %d bytes: frames %d (up to $%04X), "
-          "screens and common cards %d, packs %d (up to $%04X, the cards at $%04X)"
-          % (render.NUM_LEVELS, len(render.SLOTS), len(used_frames), hi_size, HI_ROOM, total, at,
-             scr_size, psize, packs_at + psize, CARDS_AT))
+    return dict(levels=lsize, free=free,
+                text="%d levels, %d card slots, %d frames; high data %d of %d bytes: frames %d (up to $%04X), "
+                     "screens and common cards %d, packs %d (up to $%04X, the cards at $%04X)"
+                     % (len(blocks), len(render.SLOTS), len(used_frames), hi_size, HI_ROOM, total, at,
+                        scr_size, psize, packs_at + psize, CARDS_AT))
+
+
+def main():
+    try:
+        blocks = [level_block(render.load(n)) for n in range(1, render.NUM_LEVELS + 1)]
+        print(generate(blocks, os.path.join(COCO, "src"))["text"])
+    except DataError as e:
+        raise SystemExit(str(e))
 
 
 if __name__ == "__main__":

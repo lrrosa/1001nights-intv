@@ -8,7 +8,8 @@ The same operations as the visual editor (editor/server.py), through the
 same code (editor/core.py): read and write levels, edit tiles, run the
 game's level checker, render the map, build ROMs, run a level headless in
 jzIntv with a scripted input and get screenshots, or open it in a window
-for the person at the computer.  Only the standard library is needed.
+for the person at the computer.  The same for the CoCo version, in XRoar,
+with machine: "coco".  Only the standard library is needed.
 """
 import io, json, os, sys, traceback
 
@@ -31,9 +32,13 @@ the emulator with scripted input and see screenshots -> test_level with
 open_window=true to let the person play it. Levels made here live in
 mylevels/; the 12 levels of the game (levels/) are read-only unless the
 person asks to change them (overwrite_official). A campaign is the ordered
-list of levels of a full game (save_campaign, build_campaign)."""
+list of levels of a full game (save_campaign, build_campaign).
+The game also runs on the TRS-80 Color Computer (CoCo) from the same level
+files: pass machine: "coco" to check, draw, run or build for it."""
 
 LEVEL_ARG = {"type": "string", "description": "level id, e.g. 'mylevels/desert.txt' or 'levels/level03.txt' (see list_levels)"}
+MACHINE_ARG = {"type": "string", "enum": core.MACHINES, "default": core.INTV,
+               "description": "the version of the game: Intellivision (jzIntv) or TRS-80 Color Computer 1/2 (XRoar)"}
 TEXT_ARG = {"type": "string", "description": "a whole level as text (instead of a saved level)"}
 START_ARG = {
     "type": "object", "description": "optional: where the prince starts (for testing a spot)",
@@ -61,6 +66,7 @@ TOOLS = [
          description="Save a whole level from its text (the format of get_reference). Without 'level' a new file is made in mylevels/. Returns the id and the checker's report.",
          inputSchema={"type": "object", "properties": {
              "level": LEVEL_ARG, "text": {"type": "string", "description": "the whole level text"},
+             "machine": MACHINE_ARG,
              "overwrite_official": {"type": "boolean", "description": "allow replacing one of the game's levels (only when the person asked)"}},
              "required": ["text"]}),
     dict(name="edit_tiles",
@@ -70,25 +76,27 @@ TOOLS = [
              "edits": {"type": "array", "items": {"type": "object", "properties": {
                  "room": {"type": "integer"}, "row": {"type": "integer"}, "col": {"type": "integer"},
                  "tile": {"type": "string", "minLength": 2, "maxLength": 2}}, "required": ["room", "row", "col", "tile"]}},
+             "machine": MACHINE_ARG,
              "overwrite_official": {"type": "boolean"}},
              "required": ["level", "edits"]}),
     dict(name="validate_level",
          description="Run the game's level checker: is the exit reachable, soft-locks, loose floors that strand the player, gates that can be jumped, blades in the air, unreachable items, limits. 'valid' must be true for a good level.",
-         inputSchema={"type": "object", "properties": {"level": LEVEL_ARG, "text": TEXT_ARG}}),
+         inputSchema={"type": "object", "properties": {"level": LEVEL_ARG, "text": TEXT_ARG, "machine": MACHINE_ARG}}),
     dict(name="render_level", description="A picture of the whole level (all rooms, numbered) drawn with the game's graphics.",
-         inputSchema={"type": "object", "properties": {"level": LEVEL_ARG, "text": TEXT_ARG,
+         inputSchema={"type": "object", "properties": {"level": LEVEL_ARG, "text": TEXT_ARG, "machine": MACHINE_ARG,
                                                          "scale": {"type": "integer", "minimum": 1, "maximum": 3, "default": 2}}}),
     dict(name="playtest_level",
-         description=("Build a ROM with only this level and run it headless in jzIntv with a scripted input; returns the screenshots. "
+         description=("Build a game with only this level and run it headless in the emulator with a scripted input; returns the screenshots. "
                       "The script starts with the prince standing at his start. Lines: 'press <input> <ticks>' (hold, then release), "
                       "'hold <input> <ticks>', 'wait <ticks>', 'shot' (screenshot), 'dump <SYMBOL> <n>' (memory). "
                       "Inputs: right left up down jump action, combined with '+' (e.g. right+action = careful step). 20 ticks = 1 second. "
                       "Example: 'shot\\npress right 20\\nshot\\npress up 12\\nwait 10\\nshot'."),
          inputSchema={"type": "object", "properties": {"level": LEVEL_ARG, "text": TEXT_ARG, "script": {"type": "string"},
-                                                         "start": START_ARG}, "required": ["script"]}),
+                                                         "start": START_ARG, "machine": MACHINE_ARG}, "required": ["script"]}),
     dict(name="test_level",
-         description="Build a ROM with only this level (it boots straight into it). With open_window=true jzIntv opens on the person's screen so they can play it.",
+         description="Build a game with only this level (it boots straight into it). With open_window=true the emulator opens on the person's screen so they can play it.",
          inputSchema={"type": "object", "properties": {"level": LEVEL_ARG, "text": TEXT_ARG, "start": START_ARG,
+                                                         "machine": MACHINE_ARG,
                                                          "open_window": {"type": "boolean", "default": False}}}),
     dict(name="save_campaign",
          description="Save a campaign: the ordered list of level ids of a full game. Without 'campaign' a new one is made.",
@@ -97,8 +105,8 @@ TOOLS = [
              "name": {"type": "string"}, "levels": {"type": "array", "items": {"type": "string"}}},
              "required": ["name", "levels"]}),
     dict(name="build_campaign",
-         description="Check every level of a campaign and build the full game's ROM ('official' = the original 12 levels). With open_window=true it opens in jzIntv.",
-         inputSchema={"type": "object", "properties": {"campaign": {"type": "string"},
+         description="Check every level of a campaign and build the full game's ROM ('official' = the original 12 levels); for the CoCo a .bin, a disk and a tape image. With open_window=true it opens in the emulator.",
+         inputSchema={"type": "object", "properties": {"campaign": {"type": "string"}, "machine": MACHINE_ARG,
                                                          "open_window": {"type": "boolean", "default": False}},
                       "required": ["campaign"]}),
 ]
@@ -146,8 +154,8 @@ def level_source(a):
     return name, txt
 
 
-def report(name, txt, num=1):
-    res = core.validate(level=name, text=txt, num=num)
+def report(name, txt, machine=core.INTV, num=1):
+    res = core.validate(level=name, text=txt, num=num, machine=machine)
     rows = None
     try:
         rows = core.parse_text(txt, name)["rows"]
@@ -177,6 +185,8 @@ def _start(rows, s):
 
 
 def call(name, a):
+    machine = a.get("machine", core.INTV)
+    emulator = "XRoar" if core.is_coco(machine) else "jzIntv"
     if name == "get_reference":
         return [text(core.reference_text())]
     if name == "list_levels":
@@ -202,7 +212,7 @@ def call(name, a):
         m = core.parse_text(txt, lid or "level")
         lid = lid or core.new_level_id(m["header"].get("name", "level"))
         core.save_level(lid, m)
-        summary, rep = report(lid, core.to_text(m))
+        summary, rep = report(lid, core.to_text(m), machine)
         return [text("saved %s\n\n%s\n%s" % (lid, rep, json.dumps(summary, indent=1)))]
     if name == "edit_tiles":
         lid = a["level"]
@@ -216,30 +226,32 @@ def call(name, a):
             R, C = to_rc(m["rows"], int(e["room"]), int(e["row"]), int(e["col"]))
             m["rows"][R][C] = t
         core.save_level(lid, m)
-        summary, rep = report(lid, core.to_text(m))
+        summary, rep = report(lid, core.to_text(m), machine)
         return [text("saved %s (%d tiles)\n\n%s\n%s" % (lid, len(a["edits"]), rep, json.dumps(summary, indent=1)))]
     if name == "validate_level":
         nm, txt = level_source(a)
-        summary, rep = report(nm, txt)
+        summary, rep = report(nm, txt, machine)
         return [text(rep + "\n" + json.dumps(summary, indent=1))]
     if name == "render_level":
         nm, txt = level_source(a)
-        png = core.render_png(text=txt, level=nm, scale=int(a.get("scale", 2)))
-        return [image(png), text("Rooms are numbered in yellow; gates/plates/exits show their id; the orange "
-                                 "marker is the prince's start, red ones are guards.")]
+        png = core.render_png(text=txt, level=nm, scale=int(a.get("scale", 2)), machine=machine)
+        return [image(png), text("Rooms are numbered in yellow; gates/plates/exits show their id; " + (
+            "the prince and the guards stand where they start." if core.is_coco(machine) else
+            "the orange marker is the prince's start, red ones are guards."))]
     if name in ("test_level", "playtest_level"):
         nm, txt = level_source(a)
         rows = core.parse_text(txt, nm)["rows"]
-        r = core.build([dict(id=nm, text=txt)], name="agent-test", test=True, start=_start(rows, a.get("start")))
+        r = core.build([dict(id=nm, text=txt)], name="agent-test", test=True, start=_start(rows, a.get("start")),
+                       machine=machine)
         if not r["ok"]:
             return [text("build failed:\n" + "\n".join(r["errors"]))], True
         if name == "test_level":
-            msg = "ROM built: %s" % r["rom"]
+            msg = "%s built: %s" % ("game" if core.is_coco(machine) else "ROM", r["rom"])
             if a.get("open_window"):
-                core.run_rom(r["rom"])
-                msg += "\njzIntv is open on the person's screen."
+                core.run_rom(r["rom"], machine)
+                msg += "\n%s is open on the person's screen." % emulator
             return [text(msg)]
-        p = core.playtest(r["dir"], a["script"])
+        p = core.playtest(r["dir"], a["script"], machine=machine)
         out = [text("%d screenshot(s)%s" % (len(p["shots"]), ("\nmemory:\n" + "\n".join(p["dumps"])) if p["dumps"] else ""))]
         out += [image(s) for s in p["shots"]]
         return out
@@ -250,21 +262,25 @@ def call(name, a):
         c = core.get_campaign(a["campaign"])
         lines, ok = [], True
         for i, lid in enumerate(c["levels"]):
-            res = core.validate(level=lid, num=i + 1)
+            res = core.validate(level=lid, num=i + 1, machine=machine)
             ok &= res["valid"]
             lines.append("%2d %-26s %s" % (i + 1, lid, "valid" if res["valid"] else "NOT VALID: " +
                                            "; ".join(it["text"] for it in res["items"] if it["sev"] == "error")))
-        r = core.build_campaign(a["campaign"])
+        r = core.build_campaign(a["campaign"], machine)
         if not r["ok"]:
             return [text("\n".join(lines) + "\n\nbuild failed:\n" + "\n".join(r["errors"]))], True
         u = r["usage"]
-        msg = "%s\n\nROM: %s\nlevels take %d words; %d words free in the data segment" % (
-            "\n".join(lines), r["rom"], u["levels_words"], u["data_free"])
+        if core.is_coco(machine):
+            msg = "%s\n\nprogram: %s (with nights.dsk and nights.cas)\nlevels take %d bytes; %d bytes free" % (
+                "\n".join(lines), r["rom"], u["levels_bytes"], u["data_free"])
+        else:
+            msg = "%s\n\nROM: %s\nlevels take %d words; %d words free in the data segment" % (
+                "\n".join(lines), r["rom"], u["levels_words"], u["data_free"])
         if not ok:
             msg += "\nWARNING: some levels did not pass the checker."
         if a.get("open_window"):
-            core.run_rom(r["rom"])
-            msg += "\njzIntv is open on the person's screen."
+            core.run_rom(r["rom"], machine)
+            msg += "\n%s is open on the person's screen." % emulator
         return [text(msg)]
     raise core.EditorError("unknown tool %s" % name)
 

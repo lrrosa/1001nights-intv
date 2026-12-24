@@ -23,7 +23,7 @@ NZ_MID  equ     $FB80           ; a byte's pixels that are not black: 11
 REV_MID equ     $FC80           ; tables made at start (signed index):
 GCOL_MID equ    $FD80           ;   a byte's pixels mirrored, in the
 GREV_MID equ    $FE80           ;   guard's colours, both
-gdead   equ     $025F           ; +1...+16, per room: its guard is dead
+gdead   equ     $02BF           ; +1...+MAX_ROOMS, per room: its guard is dead
 grect0  equ     $0270           ; the guard's rects, as rect0 / rect1
 grect1  equ     $0273
 NBUF    equ     $0280           ; expand_frames: a frame's lines (198)
@@ -236,7 +236,12 @@ no64k   fcc     "THIS GAME NEEDS 64K OF RAM"
         clr     animpend
         clr     in_prev
         clr     flpart
+        if      TEST_GAME       ; (the level editor's: level 1 at once)
+        lda     #1
+        sta     dbg_level
+        else
         clr     dbg_level
+        endif
         lda     PIA0B
         andcc   #$EF
         jmp     title_screen

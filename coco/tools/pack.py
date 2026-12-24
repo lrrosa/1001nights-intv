@@ -20,6 +20,8 @@ ends it, bit 0 is followed by a bit to add below (n = 2n + bit).
                      + low), gamma(length - 1)
 """
 
+from functools import lru_cache
+
 MAX_LEN = 4096
 MAX_CAND = 96                   # earlier places tried per position
 
@@ -31,6 +33,7 @@ def _gbits(n):
 GB = [0] + [_gbits(n) for n in range(1, 65536)]
 
 
+@lru_cache(maxsize=256)         # (the level editor packs the same data again and again)
 def pack(data):
     data = bytes(data)
     n = len(data)

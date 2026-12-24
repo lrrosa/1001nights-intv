@@ -9,7 +9,9 @@ const I18N = {
     "btn.new": "Nova", "btn.saveAs": "Salvar cópia", "btn.save": "Salvar", "btn.delete": "Excluir",
     "btn.undo": "Desfazer (Ctrl+Z)", "btn.redo": "Refazer (Ctrl+Y)", "btn.test": "Testar fase",
     "btn.testTip": "Monta um cartucho só com esta fase e abre no emulador (F5)",
+    "btn.testTip@coco": "Monta um programa só com esta fase e abre no emulador XRoar (F5)",
     "btn.help": "Ajuda", "btn.lang": "Mudar idioma", "level": "Fase",
+    "machine": "Máquina", "machine.tip": "A versão do jogo: muda o desenho e o emulador (a fase é a mesma)",
     "palette": "Peças", "zoomIn": "Aumentar zoom", "zoomOut": "Diminuir zoom",
     "tool.pointer": "Ponteiro", "tool.pointerTip": "Nenhuma peça escolhida (Esc)",
     "tool.pointerNote": "Nenhuma peça escolhida: clicar no mapa não muda nada. Escolha uma peça para desenhar; Esc volta para o ponteiro.",
@@ -46,6 +48,7 @@ const I18N = {
     "theme.dungeon": "Masmorra", "theme.palace": "Palácio", "theme.tower": "Torre",
     "official.note": "Esta é uma das 12 fases do jogo. Use “Salvar cópia” para fazer a sua versão.",
     "stat.rooms": "salas", "stat.objects": "objetos", "stat.gates": "portões", "stat.guards": "guardas", "stat.words": "palavras",
+    "stat.words@coco": "bytes",
     "room": "Sala", "row": "linha", "col": "coluna", "phase": "fase",
     "hover.ghost": "Clique para criar uma sala aqui",
     "val.checking": "Verificando…", "val.ok": "Fase válida ✓", "val.okWarn": "Fase válida, com %1 aviso(s)",
@@ -76,8 +79,9 @@ const I18N = {
     "msg.campSaved": "Campanha salva.",
     "msg.noServer": "Não consegui falar com o servidor do editor. Ele está rodando? (python editor/server.py)",
     "busy.loading": "Carregando…", "busy.saving": "Salvando…", "busy.building": "Montando o cartucho…",
+    "busy.building@coco": "Montando o programa do CoCo…",
     "busy.snapshot": "Rodando no emulador…", "busy.checking": "Verificando as fases…",
-    "build.failed": "Não deu para montar o cartucho",
+    "build.failed": "Não deu para montar o cartucho", "build.failed@coco": "Não deu para montar o programa do CoCo",
     "snap.title": "Sala %1 no emulador", "snap.alt": "Tela do jogo no emulador",
     "new.title": "Nova fase", "new.name": "Nome", "new.theme": "Tema", "new.size": "Tamanho inicial (salas)",
     "new.w": "largura", "new.h": "altura", "new.create": "Criar", "new.defaultName": "MINHA FASE",
@@ -87,6 +91,7 @@ const I18N = {
     "camp.name": "Nome da campanha", "camp.officialNote": "A campanha original não pode ser alterada: crie uma nova (ela começa com as mesmas fases).",
     "camp.add": "Adicionar", "camp.addCur": "Adicionar a fase aberta", "camp.save": "Salvar campanha", "camp.delete": "Excluir",
     "camp.check": "Verificar todas", "camp.build": "Gerar ROM", "camp.play": "▶ Jogar",
+    "camp.build@coco": "Gerar programa, disco e fita",
     "btn.play": "Jogar aqui",
     "btn.playTip": "Monta o cartucho e joga nesta página, sem abrir o jzIntv (F5 repete o último teste)",
     "camp.playHere": "▣ Jogar aqui",
@@ -113,6 +118,9 @@ const I18N = {
     "camp.open": "Abrir no editor", "camp.up": "Subir", "camp.down": "Descer", "camp.remove": "Tirar da campanha",
     "camp.someBad": "%1 fase(s) com problemas.", "camp.allOk": "Todas as fases são válidas.",
     "camp.saveFirst": "Salve a campanha primeiro.", "camp.romOk": "Cartucho pronto:",
+    "camp.romOk@coco": "Programa pronto (na mesma pasta: o disco nights.dsk e a fita nights.cas):",
+    "camp.space@coco": "Memória do CoCo para as fases",
+    "camp.usage@coco": "Fases: %1 bytes · espaço livre: %2 bytes",
     "camp.space": "Espaço de dados do cartucho",
     "camp.usage": "Fases: %1 palavras · espaço livre: %2 palavras", "camp.openFolder": "Abrir pasta",
     "help.title": "Como usar o editor", "help.ref": "Referência do formato (para quem edita o texto)",
@@ -137,6 +145,8 @@ const I18N = {
 <li>Botão direito → <b>Testar daqui</b> começa com o príncipe naquele ponto. <b>Ver no emulador</b> mostra a sala como ela fica no jogo.</li>
 <li>Na aba <b>Campanha</b> monte a lista de fases do jogo completo, gere a ROM e jogue.</li>
 </ul>
+<h3>Intellivision ou CoCo</h3>
+<p>O jogo existe em duas versões, com as mesmas fases. Escolha a máquina no alto da página: em <b>TRS-80 CoCo</b> o mapa aparece como no CoCo, <b>Testar fase</b> abre o XRoar e a campanha vira um programa <code>.bin</code>, um disco e uma fita. Os limites de cada fase são os mesmos, mas num jogo do CoCo cabem menos fases: umas 14 de 15 salas; ao gerar a campanha, o editor mostra quanto espaço sobra. O <b>Jogar aqui</b> é só do Intellivision. Precisa do XRoar e do asm6809 (veja <code>editor/README.md</code>).</p>
 <p class="small">As suas fases ficam em <code>mylevels/</code>, as campanhas em <code>campaigns/</code>, as ROMs em <code>build/editor/</code>. Agentes de IA podem usar o mesmo editor pelo servidor MCP (<code>editor/mcp_server.py</code>).</p>`,
   },
   en: {
@@ -146,7 +156,9 @@ const I18N = {
     "btn.new": "New", "btn.saveAs": "Save copy", "btn.save": "Save", "btn.delete": "Delete",
     "btn.undo": "Undo (Ctrl+Z)", "btn.redo": "Redo (Ctrl+Y)", "btn.test": "Test level",
     "btn.testTip": "Builds a cartridge with just this level and opens it in the emulator (F5)",
+    "btn.testTip@coco": "Builds a program with just this level and opens it in the XRoar emulator (F5)",
     "btn.help": "Help", "btn.lang": "Change language", "level": "Level",
+    "machine": "Machine", "machine.tip": "The version of the game: sets the look and the emulator (the level is the same)",
     "palette": "Pieces", "zoomIn": "Zoom in", "zoomOut": "Zoom out",
     "tool.pointer": "Pointer", "tool.pointerTip": "No piece chosen (Esc)",
     "tool.pointerNote": "No piece chosen: clicking the map changes nothing. Pick a piece to draw; Esc comes back to the pointer.",
@@ -183,6 +195,7 @@ const I18N = {
     "theme.dungeon": "Dungeon", "theme.palace": "Palace", "theme.tower": "Tower",
     "official.note": "This is one of the game's 12 levels. Use “Save copy” to make your own version.",
     "stat.rooms": "rooms", "stat.objects": "objects", "stat.gates": "gates", "stat.guards": "guards", "stat.words": "words",
+    "stat.words@coco": "bytes",
     "room": "Room", "row": "row", "col": "column", "phase": "phase",
     "hover.ghost": "Click to make a room here",
     "val.checking": "Checking…", "val.ok": "Valid level ✓", "val.okWarn": "Valid level, %1 warning(s)",
@@ -213,8 +226,9 @@ const I18N = {
     "msg.campSaved": "Campaign saved.",
     "msg.noServer": "Could not reach the editor's server. Is it running? (python editor/server.py)",
     "busy.loading": "Loading…", "busy.saving": "Saving…", "busy.building": "Building the cartridge…",
+    "busy.building@coco": "Building the CoCo program…",
     "busy.snapshot": "Running the emulator…", "busy.checking": "Checking the levels…",
-    "build.failed": "The cartridge could not be built",
+    "build.failed": "The cartridge could not be built", "build.failed@coco": "The CoCo program could not be built",
     "snap.title": "Room %1 in the emulator", "snap.alt": "The game's screen in the emulator",
     "new.title": "New level", "new.name": "Name", "new.theme": "Theme", "new.size": "Starting size (rooms)",
     "new.w": "width", "new.h": "height", "new.create": "Create", "new.defaultName": "MY LEVEL",
@@ -224,6 +238,7 @@ const I18N = {
     "camp.name": "Campaign name", "camp.officialNote": "The original campaign cannot be changed: make a new one (it starts with the same levels).",
     "camp.add": "Add", "camp.addCur": "Add the open level", "camp.save": "Save campaign", "camp.delete": "Delete",
     "camp.check": "Check all", "camp.build": "Build ROM", "camp.play": "▶ Play",
+    "camp.build@coco": "Build program, disk and tape",
     "btn.play": "Play here",
     "btn.playTip": "Build the cartridge and play it in this page, without opening jzIntv (F5 repeats the last test)",
     "camp.playHere": "▣ Play here",
@@ -250,6 +265,9 @@ const I18N = {
     "camp.open": "Open in the editor", "camp.up": "Move up", "camp.down": "Move down", "camp.remove": "Remove from campaign",
     "camp.someBad": "%1 level(s) with problems.", "camp.allOk": "All levels are valid.",
     "camp.saveFirst": "Save the campaign first.", "camp.romOk": "Cartridge ready:",
+    "camp.romOk@coco": "Program ready (in the same folder: the disk nights.dsk and the tape nights.cas):",
+    "camp.space@coco": "The CoCo's memory for levels",
+    "camp.usage@coco": "Levels: %1 bytes · free space: %2 bytes",
     "camp.space": "Cartridge data space",
     "camp.usage": "Levels: %1 words · free space: %2 words", "camp.openFolder": "Open folder",
     "help.title": "How to use the editor", "help.ref": "Format reference (for editing the text)",
@@ -274,6 +292,8 @@ const I18N = {
 <li>Right-click → <b>Test from here</b> starts with the prince on that spot. <b>See it in the emulator</b> shows the room as the game draws it.</li>
 <li>In the <b>Campaign</b> tab, list the levels of the full game, build the ROM and play.</li>
 </ul>
+<h3>Intellivision or CoCo</h3>
+<p>The game comes in two versions, with the same levels. Choose the machine at the top of the page: with <b>TRS-80 CoCo</b> the map looks as on the CoCo, <b>Test level</b> opens XRoar, and a campaign becomes a <code>.bin</code> program, a disk and a tape. A level has the same limits on both, but a CoCo game holds fewer levels: about 14 of 15 rooms; when it builds the campaign, the editor shows how much room is left. <b>Play here</b> is for the Intellivision only. It needs XRoar and asm6809 (see <code>editor/README.md</code>).</p>
 <p class="small">Your levels are in <code>mylevels/</code>, campaigns in <code>campaigns/</code>, ROMs in <code>build/editor/</code>. AI agents can use the same editor through the MCP server (<code>editor/mcp_server.py</code>).</p>`,
   },
 };
@@ -306,8 +326,10 @@ const TIPS_EN = {
   "typeE": "Stays open once a plate linked to it opens it.",
 };
 
+// "key@coco" is what a text says when the CoCo is the machine chosen
 function tr(key, ...args) {
   const lang = (typeof S !== "undefined" && S.lang) || "en";
+  if (typeof S !== "undefined" && S.machine === "coco" && I18N.en[key + "@coco"]) key += "@coco";
   let s = (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
   args.forEach((a, i) => { s = s.split("%" + (i + 1)).join(String(a)); });
   return s;
@@ -316,6 +338,12 @@ function tr(key, ...args) {
 // checker / converter messages (English, from tools/check.py and
 // tools/levels.py) -> Portuguese
 const MSG_PT = [
+  [/^(\w+) not found at (.*) \(set it in editor\/config\.json\)$/, "$1 não encontrado em $2 (indique o caminho em editor/config.json)"],
+  [/(\d+) levels, the CoCo has room for (\d+)/, "$1 fases; no CoCo cabem $2"],
+  [/^the levels take (\d+) bytes, the CoCo has room for (\d+)$/, "as fases ocupam $1 bytes; no CoCo cabem $2"],
+  [/^The levels do not fit in the CoCo's memory: remove levels or rooms\.$/, "As fases não cabem na memória do CoCo: tire fases ou salas."],
+  [/^the CoCo has no letter for (.*): blank in the name$/, "o CoCo não tem letra para $1: fica em branco no nome"],
+  [/^level (\d+) \((.*)\): /, "fase $1 ($2): "],
   [/room (\d+) r(\d) c(\d)/g, "sala $1 (linha $2, coluna $3)"],
   [/room (\d+) tile (\d+)/g, "sala $1, peça $2"],
   [/^the exit cannot be reached$/, "a saída não pode ser alcançada"],

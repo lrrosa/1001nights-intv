@@ -27,6 +27,15 @@ ones). If yours are elsewhere, copy `editor/config.example.json` to
 jzIntv can be built from source (GPL v2) on Windows, Linux and macOS; see
 `packaging/build-jzintv.sh`.
 
+For the CoCo version (below) it also needs
+[asm6809](https://www.6809.org.uk/asm6809/) and
+[XRoar](https://www.6809.org.uk/xroar/), with the Color Computer's ROMs in a
+`roms` folder next to XRoar. None of these is in the release package. The
+editor looks for them in `../asm6809/` and `../xroar/` (or folders named
+`asm6809-<version>`, `xroar-<version>`), then on the PATH; the environment
+variables `ASM6809` and `XROAR` or `editor/config.json` can point elsewhere.
+Checking levels and seeing them as on the CoCo needs neither.
+
 ## Using it
 
 - Pick a piece on the left and click or drag on the map (the mouse pointer
@@ -60,6 +69,8 @@ jzIntv can be built from source (GPL v2) on Windows, Linux and macOS; see
 - The **Campaign** tab orders levels into a full game (the original ones,
   yours, in any order), checks them all, builds the ROM
   (`build/editor/game-<name>/nights.rom`) and opens it to play.
+- The list next to **Test level** chooses the **machine**, Intellivision or
+  TRS-80 CoCo; see below.
 - Keyboard: arrow keys move the cursor on the map, Space paints, Delete
   erases (again: the decoration left over), I picks the piece, Shift+F10 opens
   the menu; Ctrl+Z / Ctrl+Y, Ctrl+S, + / −.
@@ -69,6 +80,27 @@ complete demo level to learn from), campaigns in `campaigns/`, the game's 12
 levels in `levels/` (the editor asks before overwriting them). Deleted levels
 and campaigns go to `.trash/`.
 
+## Levels for the CoCo
+
+The game also runs on the TRS-80 Color Computer 1 and 2 (see
+[coco/README.md](../coco/README.md)), from the same level files. With
+**TRS-80 CoCo** chosen:
+
+- the map and the pieces look as they do on the CoCo, in the colours a
+  television makes of its pixels;
+- the rules and the limits are the same: a level that is valid for the
+  Intellivision is valid for the CoCo. In its name the CoCo shows letters,
+  digits and `! & ' ( ) , - . / : ?`;
+- **Test level**, **Test from here** and **See it in the emulator** use XRoar
+  (**Play here** is for the Intellivision only);
+- a campaign becomes `nights.bin`, a disk (`nights.dsk`) and a tape
+  (`nights.cas`) in `build/editor/game-<name>-coco/`. It holds fewer levels
+  than the Intellivision's ROM, about 14 of 15 rooms; the editor tells how
+  much room is left.
+
+A level is not tied to a machine: change the list back and it is an
+Intellivision level again.
+
 ## AI agents (MCP)
 
 `editor/mcp_server.py` is an MCP server (stdio, standard library only) with
@@ -77,6 +109,8 @@ the same operations: `get_reference`, `list_levels`, `read_level`,
 `render_level` (a picture), `playtest_level` (runs the level in the emulator
 with a scripted input and returns screenshots), `test_level` (opens the
 emulator window for a person to play), `save_campaign`, `build_campaign`.
+Those that check, draw, run or build take `machine`: `intellivision` (the
+default) or `coco`.
 
 Claude Code finds the server by itself through `.mcp.json` in the game
 folder. For other clients (Claude Desktop, etc.):
@@ -104,3 +138,8 @@ folder. For other clients (Claude Desktop, etc.):
   level's number (1 and 12); now any level can sit anywhere in a campaign.
 - The editor draws rooms with the game's own cards, theme colours and sprites,
   read from `tools/gfx_bg.py`, `tools/sprites.py` and `src/*.asm`.
+- For the CoCo, `core.py` uses the CoCo version's own tools: the levels' data
+  from `coco/tools/mkdata.py`, builds in `build/editor/<name>-coco/` from a
+  copy of `coco/src/` (`TEST_GAME` = begin in level 1), scripted runs through
+  `coco/tools/xrtest.py`. The server draws the rooms (`coco/tools/preview.py`)
+  and the page colours their pixels.

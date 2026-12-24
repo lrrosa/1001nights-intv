@@ -184,3 +184,75 @@ const Render = (() => {
 
   return { init, room, icon };
 })();
+
+// The CoCo's rooms.  The server draws them (coco/tools/preview.py, the rules
+// the CoCo build is checked against) as 240 x 192 black and white pixels; the
+// colours come from each pixel and the two on each side of it, as on a TV.
+const Coco = (() => {
+  const W = 240, H = 192, MOST = 100;
+  const cache = new Map();          // what a room looks like -> its canvas
+  const wanted = new Map();
+  let TV = null, asking = false, ready = () => {}, failed = () => {};
+
+  // tv: the two colour tables; onReady: new pictures are here; onError: e
+  function init(tv, onReady, onError) { TV = tv; ready = onReady; failed = onError; }
+
+  function paint(b64) {
+    const cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext("2d"), img = ctx.createImageData(W, H);
+    const s = b64 ? atob(b64) : "";
+    const bit = (x, y) => (x < 0 || x >= W ? 0 : (s.charCodeAt(y * (W / 8) + (x >> 3)) >> (7 - (x & 7))) & 1);
+    for (let y = 0, k = 0; y < H; y++) {
+      let v = b64 ? bit(0, y) << 1 | bit(1, y) : 0;       // the five pixels around x
+      for (let x = 0; x < W; x++, k += 4) {
+        v = (v << 1 | (b64 ? bit(x + 2, y) : 0)) & 31;
+        const c = TV[x & 1][v];
+        img.data[k] = c[0]; img.data[k + 1] = c[1]; img.data[k + 2] = c[2]; img.data[k + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return cv;
+  }
+
+  async function ask() {
+    asking = true;
+    const now = Array.from(wanted).slice(-MOST);
+    wanted.clear();
+    let rooms = [];
+    try { rooms = (await api("/api/coco/rooms", { rooms: now.map(e => e[1]) })).rooms; }
+    catch (e) { failed(e); }
+    if (cache.size > 1000) cache.clear();
+    now.forEach(([key], i) => cache.set(key, paint(rooms[i])));       // (black when it failed)
+    asking = false;
+    ready();
+    if (wanted.size) ask();
+  }
+
+  // the canvas of a room (3 rows of 10 tiles; below: the top row of the room
+  // under it, or null), or null while the server draws it
+  function room(tiles, below, theme, opts) {
+    const r = { tiles: [].concat(...tiles), below, theme, skill: opts.skill || 0, sorcerer: !!opts.sorcerer };
+    const key = JSON.stringify(r);
+    const cv = cache.get(key);
+    if (cv) return cv;
+    wanted.set(key, r);
+    if (!asking) { asking = true; setTimeout(ask, 0); }
+    return null;
+  }
+
+  // a palette icon into a 32 x 32 canvas, as Render.icon; false: not yet
+  function icon(ctx, tok, theme, opts) {
+    const rowE = () => Array(10).fill("..");
+    const t = [rowE(), rowE(), rowE()];
+    t[1][1] = "@a<>{}".indexOf(tok[1]) >= 0 && tok[0] === "." ? "_" + tok[1] : tok;
+    const cv = room(t, null, theme, opts);
+    if (!cv) return false;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(cv, 4, 64, 64, 64, 0, 0, 32, 32);
+    return true;
+  }
+
+  return { init, room, icon };
+})();

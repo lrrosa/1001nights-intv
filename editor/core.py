@@ -11,11 +11,17 @@ do goes through here, so both behave the same:
                      assembled with as1600 into build/editor/<name>/
     * running      = jzIntv, in a window or headless with a scripted input
 
+The game also runs on the TRS-80 Color Computer 1/2 (coco/), from the same
+level files.  What depends on the machine takes a `machine` (MACHINES): the
+pictures, the builds (coco/tools and asm6809, into
+build/editor/<name>-coco/) and the emulator (XRoar).
+
 Level ids are paths relative to the project: "levels/level03.txt" (the
 game's own levels) or "mylevels/<name>.txt" (levels made in the editor).
 Campaigns (the list of levels of a full game) live in campaigns/<name>.json.
 """
-import base64, glob, json, os, re, shutil, subprocess, sys, threading, time
+import base64, glob, io, json, os, re, shutil, subprocess, sys, threading, time
+from types import SimpleNamespace
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -32,7 +38,10 @@ OFFICIAL_CAMPAIGN = "official"
 
 MAX_ROOMS, MAX_OBJS, MAX_GATES = 31, 32, 16
 HEADER_ORDER = ["name", "theme", "guard", "sword", "sorcerer", "seed", "format"]
+INTV, COCO = "intellivision", "coco"
+MACHINES = [INTV, COCO]
 _lock = threading.Lock()      # one build / emulator run at a time
+_coco_lock = threading.RLock()  # coco/tools keep the theme being drawn in globals
 
 
 class EditorError(Exception):
@@ -123,18 +132,80 @@ RULES AND LIMITS
     the exit can no longer be reached), loose floors that strand the
     player, gates that can be jumped over (put a wall above them), blades
     hanging in the air, empty tiles above walls, unreachable items...
+{coco}"""
+REFERENCE_COCO = """\
+
+ON THE COCO (TRS-80 Color Computer 1/2, machine: coco)
+  The same level files, moves and limits. What differs:
+  * a game holds fewer levels: about 14 of 15 rooms (the build tells how much
+    memory is left)
+  * a level's name can have A-Z 0-9 and {marks}
 """
 
 
 def reference_text():
     t = "\n".join("  %s.  %-16s %s" % (c, en, note) for c, g, en, pt, note in TILES)
     m = "\n".join("  %s   %-28s %s" % (c, en, note) for c, g, en, pt, note in MODS)
-    return REFERENCE.format(tiles=t, mods=m, rooms=MAX_ROOMS, objs=MAX_OBJS)
+    coco = ""
+    if has_coco():
+        other = "".join(chr(c) for c in range(33, 96) if not chr(c).isalnum())
+        no = coco_tools().mkdata.missing_letters(other)
+        coco = REFERENCE_COCO.format(marks=" ".join(c for c in other if c not in no))
+    return REFERENCE.format(tiles=t, mods=m, rooms=MAX_ROOMS, objs=MAX_OBJS, coco=coco)
 
 
 # ---------------------------------------------------------------------------
-# configuration: where as1600, jzIntv and the system ROMs are
+# the CoCo version's own tools (coco/tools), loaded when first needed
 # ---------------------------------------------------------------------------
+_coco = None
+
+
+def is_coco(machine):
+    if machine not in MACHINES:
+        raise EditorError("unknown machine %r (%s)" % (machine, " or ".join(MACHINES)))
+    return machine == COCO
+
+
+def coco_tools():
+    global _coco
+    with _coco_lock:
+        if _coco is None:
+            folder = os.path.join(ROOT, "coco", "tools")
+            if not os.path.isfile(os.path.join(folder, "mkdata.py")):
+                raise EditorError("the CoCo version is not here (%s)" % folder)
+            sys.path.append(folder)
+            import mkdata, mkimages, pack, preview, render, xrtest
+            _coco = SimpleNamespace(mkdata=mkdata, mkimages=mkimages, pack=pack, preview=preview,
+                                    render=render, xrtest=xrtest)
+        return _coco
+
+
+def has_coco():
+    """is the CoCo version here?"""
+    try:
+        return bool(coco_tools())
+    except EditorError:
+        return False
+
+
+# ---------------------------------------------------------------------------
+# configuration: where the assemblers, the emulators and the system ROMs are
+# ---------------------------------------------------------------------------
+def _coco_program(name):
+    """asm6809 or xroar: the environment (ASM6809, XROAR), a folder of its own
+    next to the game's, where coco/build.sh looks, the PATH"""
+    exe = name + (".exe" if os.name == "nt" else "")
+    parent = os.path.dirname(ROOT)
+    if os.environ.get(name.upper()):
+        return os.environ[name.upper()]
+    for place in (parent, os.path.normpath(os.path.join(ROOT, "..", "..", "..", "Tandy", "TRS Color"))):
+        for sub in (name, name + "-*"):
+            found = [p for p in glob.glob(os.path.join(glob.escape(place), sub, exe)) if os.path.isfile(p)]
+            if found:
+                return sorted(found)[-1]
+    return shutil.which(name) or os.path.join(parent, name, exe)
+
+
 def config():
     exe = ".exe" if os.name == "nt" else ""
     parent = os.path.dirname(ROOT)
@@ -144,6 +215,8 @@ def config():
         exec=os.path.join(parent, "exec.bin"),
         grom=os.path.join(parent, "grom.bin"),
         jzintv_args=["-z3"],
+        asm6809=None, xroar=None,
+        xroar_machine="cocous", xroar_args=[],
         port=8611,
     )
     p = os.path.join(HERE, "config.json")
@@ -151,7 +224,7 @@ def config():
         with open(p) as f:
             user = json.load(f)
         for k, v in user.items():
-            if k in ("as1600", "jzintv", "exec", "grom") and v:
+            if k in ("as1600", "jzintv", "exec", "grom", "asm6809", "xroar") and v:
                 v = os.path.normpath(os.path.join(HERE, v))
             cfg[k] = v
     for k in ("as1600", "jzintv"):
@@ -165,12 +238,22 @@ def config():
         mini = os.path.join(parent, "jzintv", "rom", "mini%s.bin" % k)
         if not os.path.exists(cfg[k]) and os.path.exists(mini):
             cfg[k] = mini
+    for k in ("asm6809", "xroar"):
+        if not cfg[k] or not os.path.exists(cfg[k]):
+            cfg[k] = _coco_program(k)
     return cfg
 
 
 def tools_status():
     c = config()
-    return {k: dict(path=c[k], found=os.path.exists(c[k])) for k in ("as1600", "jzintv", "exec", "grom")}
+    return {k: dict(path=c[k], found=os.path.exists(c[k]), machine=m)
+            for m, ks in ((INTV, ("as1600", "jzintv", "exec", "grom")), (COCO, ("asm6809", "xroar"))) for k in ks}
+
+
+def _need(cfg, *names):
+    for k in names:
+        if not os.path.exists(cfg[k]):
+            raise EditorError("%s not found at %s (set it in editor/config.json)" % (k, cfg[k]))
 
 
 # ---------------------------------------------------------------------------
@@ -419,8 +502,22 @@ def rom_words(L):
     return 1 + 13 + len(L["name"]) + 1 + n * 15 + n * 2 + n + len(L["objs"]) * 2 + 16
 
 
-def validate(level=None, model=None, text=None, num=1):
+def _coco_check(L, num, res):
+    """what differs on the CoCo: letters its font does not have, and how much
+    room the level takes"""
+    with _coco_lock:
+        t = coco_tools()
+        blank = t.mkdata.missing_letters(L["name"])
+        if blank:
+            text = "the CoCo has no letter for %s: blank in the name" % " ".join(blank)
+            res["items"].insert(0, dict(sev="warning", text=text, cells=[], sub=[]))
+        del res["stats"]["rom_words"]
+        res["stats"]["pack_bytes"] = len(t.pack.pack(t.mkdata.level_block(t.render.more_bricks(L, num))))
+
+
+def validate(level=None, model=None, text=None, num=1, machine=INTV):
     """everything the editor shows in its 'Check' panel"""
+    coco = is_coco(machine)
     name, text = level_text(level, model, text)
     try:
         rows = parse_text(text, name)["rows"]
@@ -437,6 +534,9 @@ def validate(level=None, model=None, text=None, num=1):
                         max_objects=MAX_OBJS, gates=len(L["gates"]), max_gates=MAX_GATES,
                         guards=len(res["guards_in"]), rom_words=rom_words(L),
                         starts_with_sword=bool(L["flags"] & 1), sorcerer=bool(L["flags"] & 2))
+    if coco:
+        _coco_check(L, num, res)
+    res["machine"] = machine
     res["error"] = None
     return res
 
@@ -445,13 +545,13 @@ def validate_text_report(res):
     """the check.py style report of validate()"""
     if res.get("error"):
         return "ERROR: " + res["error"]
-    import io
     buf = io.StringIO()
     CK.report(res, buf)
     s = res["stats"]
-    buf.write("   rooms %d/%d, objects %d/%d, gates %d/%d, ROM %d words; %s\n" % (
+    size = "ROM %d words" % s["rom_words"] if "rom_words" in s else "CoCo %d bytes" % s["pack_bytes"]
+    buf.write("   rooms %d/%d, objects %d/%d, gates %d/%d, %s; %s\n" % (
         s["rooms"], s["max_rooms"], s["objects"], s["max_objects"], s["gates"], s["max_gates"],
-        s["rom_words"], "VALID" if res["valid"] else "NOT VALID"))
+        size, "VALID" if res["valid"] else "NOT VALID"))
     return buf.getvalue()
 
 
@@ -515,7 +615,7 @@ def delete_campaign(cid):
 
 
 # ---------------------------------------------------------------------------
-# building the ROM
+# building the game: a ROM, or a CoCo program with its disk and tape
 # ---------------------------------------------------------------------------
 SEGMENTS = [(0x5000, 0x7000), (0xA000, 0xC000), (0xC040, 0x10000)]
 
@@ -545,8 +645,7 @@ def _rom_usage(outdir):
 
 def _assemble(outdir):
     cfg = config()
-    if not os.path.exists(cfg["as1600"]):
-        raise EditorError("as1600 not found at %s (set it in editor/config.json)" % cfg["as1600"])
+    _need(cfg, "as1600")
     src = os.path.join(outdir, "src")
     r = subprocess.run([cfg["as1600"], "-o", "../nights.bin", "-l", "../nights.lst",
                         "-s", "../nights.sym", "main.asm"], cwd=src, capture_output=True, text=True,
@@ -570,13 +669,60 @@ def _assemble(outdir):
     return ok, log, errors
 
 
-def build(levels, name="game", test=False, start=None):
-    """Assemble a ROM with these levels, in this order.
+def _sources(folder, pattern, outdir, made):
+    """a copy of the game's source in outdir/src, but for the files that are
+    made anew; what an older build left in outdir goes"""
+    # overwrite rather than delete: on Windows a folder in use (a shell,
+    # an emulator) cannot be removed
+    src = os.path.join(outdir, "src")
+    os.makedirs(src, exist_ok=True)
+    for f in glob.glob(os.path.join(outdir, "nights.*")):
+        try:
+            os.remove(f)
+        except OSError:
+            pass
+    for f in glob.glob(os.path.join(folder, pattern)):
+        if os.path.basename(f) not in made:
+            shutil.copy(f, src)
+    return src
+
+
+def _build_coco(conv, info, name, test):
+    """build() for the CoCo: nights.bin, .dsk and .cas"""
+    cfg = config()
+    with _lock, _coco_lock:
+        t = coco_tools()
+        _need(cfg, "asm6809")
+        outdir = os.path.join(BUILD, name + "-coco")
+        src = _sources(os.path.join(ROOT, "coco", "src"), "*.s", outdir, ("data.s", "data_hi.s"))
+        blocks = [t.mkdata.level_block(t.render.more_bricks(L, n)) for n, L in enumerate(conv, 1)]
+        try:
+            u = t.mkdata.generate(blocks, src)
+        except t.mkdata.DataError as e:
+            return dict(ok=False, errors=["The levels do not fit in the CoCo's memory: remove levels or rooms.",
+                                          str(e)], rom=None, usage=None, levels=info)
+        cmd = [cfg["asm6809"], "-C", "-o", "../nights.bin", "-l", "../nights.lst", "-s", "../nights.sym"]
+        r = subprocess.run(cmd + (["-d", "TEST_GAME=1"] if test else []) + ["main.s"], cwd=src,
+                           capture_output=True, text=True, timeout=120)
+        log = (r.stdout + r.stderr).strip()
+        rom = os.path.join(outdir, "nights.bin")
+        ok = r.returncode == 0 and os.path.exists(rom)
+        if ok:
+            t.mkimages.make(outdir)
+    return dict(ok=ok, rom=rom if ok else None, bin=rom if ok else None, dir=outdir, log=log,
+                errors=[] if ok else [log or "asm6809 failed (exit %d)" % r.returncode], levels=info,
+                usage=dict(levels_bytes=u["levels"], data_free=u["free"]) if ok else None)
+
+
+def build(levels, name="game", test=False, start=None, machine=INTV):
+    """Assemble a game with these levels, in this order: a ROM, or for the
+    CoCo a program (`rom`: the .bin; a disk and a tape image next to it).
     levels: list of level ids, or of {"id"/"model"/"text"} dicts
     test:   boot straight into the first level (no title, no story)
     start:  optional (R, C, facing) world cell where the prince starts in the
             first level (for testing from any spot); facing 0 = right
     Returns {ok, rom, errors, usage, levels:[{id, name, valid}]}."""
+    coco = is_coco(machine)
     if not re.match(r"^[A-Za-z0-9_\-]{1,64}$", name):
         raise EditorError("bad build name %r" % name)
     if not levels:
@@ -607,22 +753,14 @@ def build(levels, name="game", test=False, start=None):
         info.append(dict(id=lid, name=L["name"]))
     if errors:
         return dict(ok=False, errors=errors, rom=None, usage=None, levels=info)
+    if coco:
+        return _build_coco(conv, info, name, test)
     outdir = os.path.join(BUILD, name)
     with _lock:
-        # overwrite rather than delete: on Windows a folder in use (a shell,
-        # an emulator) cannot be removed
-        os.makedirs(os.path.join(outdir, "src"), exist_ok=True)
-        for f in glob.glob(os.path.join(outdir, "nights.*")):
-            try:
-                os.remove(f)
-            except OSError:
-                pass
-        for f in glob.glob(os.path.join(ROOT, "src", "*.asm")):
-            if os.path.basename(f) not in ("levels.asm", "opts.asm"):
-                shutil.copy(f, os.path.join(outdir, "src"))
-        with open(os.path.join(outdir, "src", "opts.asm"), "w", newline="\n") as f:
+        src = _sources(os.path.join(ROOT, "src"), "*.asm", outdir, ("levels.asm", "opts.asm"))
+        with open(os.path.join(src, "opts.asm"), "w", newline="\n") as f:
             f.write(";; generated by the level editor\nTEST_MODE   EQU     %d\n" % (1 if test else 0))
-        LV.emit(conv, os.path.join(outdir, "src", "levels.asm"))
+        LV.emit(conv, os.path.join(src, "levels.asm"))
         ok, log, errors = _assemble(outdir)
     usage = _rom_usage(outdir) if ok else None
     if not ok and any("overflow" in e for e in errors):
@@ -636,24 +774,23 @@ def build(levels, name="game", test=False, start=None):
                 errors=errors, log=log, usage=usage, levels=info)
 
 
-def build_campaign(cid):
+def build_campaign(cid, machine=INTV):
     c = get_campaign(cid)
     name = "game-" + (OFFICIAL_CAMPAIGN if cid == OFFICIAL_CAMPAIGN else slug(os.path.basename(cid)[:-5]))
-    return build(c["levels"], name=name)
+    return build(c["levels"], name=name, machine=machine)
 
 
 # ---------------------------------------------------------------------------
-# running jzIntv
+# running jzIntv and XRoar
 # ---------------------------------------------------------------------------
 _procs = []
 
 
-def run_rom(rom):
-    """open the ROM in a jzIntv window (returns at once)"""
+def run_rom(rom, machine=INTV):
+    """open the game in a window of jzIntv or XRoar (returns at once)"""
     cfg = config()
-    for k in ("jzintv", "exec", "grom"):
-        if not os.path.exists(cfg[k]):
-            raise EditorError("%s not found at %s (set it in editor/config.json)" % (k, cfg[k]))
+    coco = is_coco(machine)
+    _need(cfg, *(("xroar",) if coco else ("jzintv", "exec", "grom")))
     # run a copy, so the build folder stays free for the next build while
     # the emulator window is open
     rundir = os.path.join(BUILD, "run")
@@ -670,7 +807,11 @@ def run_rom(rom):
     shutil.copy(rom, copy)
     if ext == ".bin" and os.path.exists(base + ".cfg"):
         shutil.copy(base + ".cfg", os.path.join(rundir, stem + ".cfg"))
-    cmd = [cfg["jzintv"], "-e", cfg["exec"], "-g", cfg["grom"]] + list(cfg["jzintv_args"]) + [copy]
+    if coco:
+        cmd = coco_tools().xrtest.command(cfg["xroar"], cfg["xroar_machine"]) + list(cfg["xroar_args"]) + ["-run", copy]
+        rundir = os.path.dirname(cfg["xroar"]) or rundir
+    else:
+        cmd = [cfg["jzintv"], "-e", cfg["exec"], "-g", cfg["grom"]] + list(cfg["jzintv_args"]) + [copy]
     p = subprocess.Popen(cmd, cwd=rundir, stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     _procs.append(p)
@@ -683,9 +824,10 @@ TEST_PREFIX = "r 1500000\ne {DBG_IN} 20\nr 60000\ne {DBG_IN} 0\nr 120000"
 INPUT_BITS = dict(right=0x01, left=0x02, up=0x04, down=0x08, jump=0x10, action=0x20)
 
 
-def dsl_to_script(dsl):
+def parse_dsl(dsl):
     """the test DSL of tools/mkscript.py (press/hold/wait/shot/dump/poke/
-    raw), plus input names: 'press right+action 6'"""
+    raw), plus input names: 'press right+action 6' -> [(command, ...)], the
+    inputs as INPUT_BITS"""
     out = []
     for line in dsl.splitlines():
         p = line.split("#")[0].split()
@@ -695,46 +837,114 @@ def dsl_to_script(dsl):
 
         def bits(s):
             if re.match(r"^[0-9A-Fa-f]+$", s):
-                return s
+                return int(s, 16)
             v = 0
             for k in s.lower().split("+"):
                 if k not in INPUT_BITS:
                     raise EditorError("unknown input %r (right left up down jump action or hex)" % k)
                 v |= INPUT_BITS[k]
-            return "%X" % v
+            return v
 
         def num(s):
             if not s.isdigit() or int(s) > 20000:
                 raise EditorError("bad tick count %r" % s)
             return int(s)
         if c in ("press", "hold") and len(p) == 3:
-            out += ["e {DBG_IN} %s" % bits(p[1]), "r %d" % (TICK * num(p[2]))]
-            if c == "press":
-                out.append("e {DBG_IN} 0")
+            out.append((c, bits(p[1]), num(p[2])))
         elif c == "wait" and len(p) == 2:
-            out.append("r %d" % (TICK * num(p[1])))
+            out.append((c, num(p[1])))
         elif c == "shot":
-            out.append("vs")
+            out.append((c,))
         elif c == "dump" and len(p) == 3 and re.match(r"^\w+$", p[1]) and p[2].isdigit():
-            out.append("m {%s} %s" % (p[1], p[2]))
+            out.append((c, p[1], int(p[2])))
         elif c == "poke" and len(p) == 3 and re.match(r"^\w+(\+\d+)?$", p[1]) and re.match(r"^[0-9A-Fa-f]+$", p[2]):
-            out.append("e {%s} %s" % (p[1], p[2]))
+            out.append((c, p[1], int(p[2], 16)))
         elif c == "raw" and len(p) >= 2 and p[1] in ("r", "m", "e", "vs", "s"):
-            out.append(" ".join(p[1:]))
+            out.append((c, " ".join(p[1:])))
         else:
             raise EditorError("bad script line: %r" % line)
+    return out
+
+
+def dsl_to_script(dsl):
+    """the test DSL as a script for jzIntv's debugger"""
+    out = []
+    for c, *p in parse_dsl(dsl):
+        if c in ("press", "hold"):
+            out += ["e {DBG_IN} %X" % p[0], "r %d" % (TICK * p[1])]
+            if c == "press":
+                out.append("e {DBG_IN} 0")
+        elif c == "wait":
+            out.append("r %d" % (TICK * p[0]))
+        elif c == "shot":
+            out.append("vs")
+        elif c == "dump":
+            out.append("m {%s} %d" % tuple(p))
+        elif c == "poke":
+            out.append("e {%s} %X" % tuple(p))
+        else:
+            out.append(p[0])
     return "\n".join(out)
 
 
-def playtest(rom_dir, dsl, max_shots=12):
-    """run a built test ROM headless with a scripted input; returns
-    {shots: [png bytes], log}.  The script starts once the level is on
-    screen (the prince standing at his start)."""
+def _png(im):
+    b = io.BytesIO()
+    im.save(b, "PNG")
+    return b.getvalue()
+
+
+def _playtest_coco(rom_dir, dsl, max_shots):
+    """playtest() in XRoar, tick by tick (coco/tools/xrtest.py)"""
     from PIL import Image
     cfg = config()
-    for k in ("jzintv", "exec", "grom"):
-        if not os.path.exists(cfg[k]):
-            raise EditorError("%s not found at %s" % (k, cfg[k]))
+    _need(cfg, "xroar")
+    ops = parse_dsl(dsl)
+    if sum(op[0] == "shot" for op in ops) > max_shots:
+        raise EditorError("at most %d screenshots" % max_shots)
+    if any(op[0] == "raw" for op in ops):
+        raise EditorError("'raw' lines are for jzIntv's debugger: not on the CoCo")
+    t = coco_tools()
+    # the CoCo's own bits (coco/src/main.s K_...)
+    keys = [(INPUT_BITS[n], t.xrtest.KEYS[k]) for n, k in
+            (("right", "R"), ("left", "L"), ("up", "U"), ("down", "D"), ("jump", "J"), ("action", "A"))]
+    shots, dumps, gm = [], [], None
+    with _lock:
+        try:
+            gm = t.xrtest.Game(1, cfg["xroar_machine"], build=rom_dir, xroar=cfg["xroar"])
+            for c, *p in ops:
+                if c in ("press", "hold"):
+                    gm.poke("dbg_in", sum(k for b, k in keys if p[0] & b))
+                    gm.wait(p[1])
+                    if c == "press":
+                        gm.poke("dbg_in", 0)
+                elif c == "wait":
+                    gm.wait(p[0])
+                elif c == "shot":
+                    im = Image.frombytes("RGB", (256, 192), t.preview.tv_rgb(gm.visible(), 256, 1))
+                    shots.append(_png(im.resize((512, 384), Image.NEAREST)))
+                elif c == "dump":
+                    a = gm.addr(p[0])
+                    d = gm.read(p[0], p[1])
+                    dumps += ["%04X:  %s" % (a + i, d[i:i + 16].hex(" ").upper()) for i in range(0, len(d), 16)]
+                elif c == "poke":
+                    gm.poke(p[0], p[1])
+        except (t.xrtest.Failed, OSError) as e:
+            raise EditorError("XRoar: %s" % e)
+        finally:
+            if gm:
+                gm.close()
+    return dict(shots=shots, dumps=dumps)
+
+
+def playtest(rom_dir, dsl, max_shots=12, machine=INTV):
+    """run a built test game headless with a scripted input; returns
+    {shots: [png bytes], dumps}.  The script starts once the level is on
+    screen (the prince standing at his start)."""
+    if is_coco(machine):
+        return _playtest_coco(rom_dir, dsl, max_shots)
+    from PIL import Image
+    cfg = config()
+    _need(cfg, "jzintv", "exec", "grom")
     syms = {}
     for ln in open(os.path.join(rom_dir, "nights.sym")):
         p = ln.split()
@@ -760,11 +970,7 @@ def playtest(rom_dir, dsl, max_shots=12):
         shots = []
         for g in sorted(glob.glob(os.path.join(work, "shot*.gif"))):
             im = Image.open(g).convert("RGB")
-            im = im.resize((im.width * 2, im.height * 2), Image.NEAREST)
-            import io
-            b = io.BytesIO()
-            im.save(b, "PNG")
-            shots.append(b.getvalue())
+            shots.append(_png(im.resize((im.width * 2, im.height * 2), Image.NEAREST)))
     log = r.stdout + r.stderr
     # keep the memory dumps, drop the per-instruction noise
     dumps = [l for l in log.splitlines() if re.match(r"^[0-9A-F]{4}:\s", l)]
@@ -818,13 +1024,33 @@ def gfx():
                 plcol=table("char.asm", "PLCOL", 4), kindcol=table("char.asm", "KINDCOL", 16),
                 feet_row=sprites.FEET_ROW)
     _gfx["sprites"] = spr
+    if has_coco():
+        _gfx["coco"] = dict(tv=coco_tools().preview.TV)
     return _gfx
 
 
-def render_png(level=None, model=None, text=None, scale=2):
-    """the whole level as a picture (tools/mockup.py look), for agents"""
+def coco_rooms(rooms):
+    """pictures of rooms on the CoCo (preview.room): a list of {tiles: its
+    30, below: the top 10 of the room below or None, theme, skill, sorcerer}
+    -> 240 x 192 pixels each, 8 in a byte"""
+    for r in rooms:
+        tiles, below = r["tiles"], r.get("below")
+        if len(tiles) != 30 or below is not None and len(below) != 10 or \
+                any(not isinstance(k, str) or len(k) != 2 for k in tiles + (below or [])) or \
+                r["theme"] not in range(len(THEMES)) or r["skill"] not in range(8):
+            raise EditorError("bad room request")
+    with _coco_lock:
+        pv = coco_tools().preview
+        return [pv.room_bits(pv.room(r["tiles"], r.get("below"), r["theme"], r["skill"], bool(r.get("sorcerer"))))
+                for r in rooms]
+
+
+def render_png(level=None, model=None, text=None, scale=2, machine=INTV):
+    """the whole level as a picture, for agents: tools/mockup.py's look, or
+    the CoCo's own"""
     from PIL import Image, ImageDraw
-    import io, mockup
+    import mockup
+    coco = is_coco(machine)
     name, text = level_text(level, model, text)
     m = parse_text(text, name)
     rows = m["rows"]
@@ -832,7 +1058,27 @@ def render_png(level=None, model=None, text=None, scale=2):
     th = {"dungeon": "dungeon", "palace": "palace"}.get(theme, "dungeon")
     pos = room_numbers(rows)
     gw, gh = len(rows[0]) // 10, len(rows) // 3
-    img = Image.new("RGB", (gw * 164 * scale, gh * 100 * scale), (40, 40, 40))
+    # a room in units of `scale` pixels, and a tile's width
+    rw, tw = (120, 12) if coco else (160, 16)
+    img = Image.new("RGB", (gw * (rw + 4) * scale, gh * 100 * scale), (40, 40, 40))
+    if coco:
+        look = dict(theme=THEMES.index(theme) if theme in THEMES else 0, skill=int(m["header"].get("guard", "0")) & 7,
+                    sorcerer=m["header"].get("sorcerer", "no").lower() == "yes")
+        bits = coco_rooms([dict(look, tiles=sum((rows[gy * 3 + j][gx * 10:gx * 10 + 10] for j in range(3)), []),
+                                below=rows[gy * 3 + 3][gx * 10:gx * 10 + 10] if (gx, gy + 1) in pos else None)
+                           for gx, gy in pos])
+        for (gx, gy), b in zip(pos, bits):
+            im = Image.frombytes("RGB", (240, 192), coco_tools().preview.tv_rgb(b, 240))
+            im = im.resize((rw * scale, 96 * scale), Image.NEAREST if scale % 2 == 0 else Image.LANCZOS)
+            d = ImageDraw.Draw(im)
+            for r in range(3):
+                for c in range(10):
+                    t = rows[gy * 3 + r][gx * 10 + c]
+                    if t[0] in "GgPDEC":
+                        d.text((c * tw * scale + 2, (r * 32 + 6) * scale), t, fill=(255, 255, 255))
+            d.text((4, 0), str(pos[(gx, gy)]), fill=(255, 255, 0))
+            img.paste(im, (gx * (rw + 4) * scale, gy * 100 * scale))
+        return _png(img)
     for (gx, gy), rn in pos.items():
         rm = ["".join(rows[gy * 3 + j][gx * 10:gx * 10 + 10]).replace("-", ".") for j in range(3)]
         safe = ["".join(t + (m_ if m_ not in "b" else ".") for t, m_ in zip(r[0::2], r[1::2])) for r in rm]
@@ -852,9 +1098,7 @@ def render_png(level=None, model=None, text=None, scale=2):
                     d.text((c * 16 + 1, r * 32 + 6), t + mo, fill=(255, 255, 255))
         d.text((2, 0), str(rn), fill=(255, 255, 0))
         img.paste(im.resize((160 * scale, 96 * scale), Image.NEAREST), (gx * 164 * scale, gy * 100 * scale))
-    b = io.BytesIO()
-    img.save(b, "PNG")
-    return b.getvalue()
+    return _png(img)
 
 
 def b64(data):

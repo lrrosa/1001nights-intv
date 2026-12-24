@@ -16,6 +16,7 @@ ROOT = os.path.dirname(COCO)
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import cocoart          # noqa: E402
+import preview          # noqa: E402
 import render           # noqa: E402
 import sprites          # noqa: E402
 
@@ -26,18 +27,7 @@ def put(scr, name, x, feet_y, left=False):
     """frame `name` with its feet at Intellivision (x, feet_y), as the
     engine draws it"""
     cv, a = FR[name]
-    data, opq = cocoart.frame(cv)
-    bx = x - (15 - a) if left else x - a
-    sx = 4 + (3 * bx) // 4
-    top = 2 * (feet_y - sprites.FEET_ROW)
-    for y in range(64):
-        d = cocoart.bits_to_pairs(data[y])
-        m = cocoart.bits_to_pairs(opq[y])
-        if left:
-            d, m = d[::-1], m[::-1]
-        for p in range(12):
-            if m[p] and 0 <= top + y < 192 and 0 <= sx + p < 128:
-                scr[top + y][sx + p] = d[p]
+    preview.put(scr, cocoart.frame(cv), a, x, feet_y, left)
 
 
 def to_image(scr, scale=2):

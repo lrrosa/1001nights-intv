@@ -126,8 +126,13 @@ MORE_BRICKS = 0.10
 
 
 def load(n):
-    """level n as levels.convert gives it, with the CoCo's extra bricks"""
-    lv = levels.convert(os.path.join(ROOT, "levels", "level%02d.txt" % n), n)
+    """level n of the game (more_bricks)"""
+    return more_bricks(levels.convert(os.path.join(ROOT, "levels", "level%02d.txt" % n), n), n)
+
+
+def more_bricks(lv, n):
+    """a level as levels.convert gives it, with the CoCo's extra bricks (n:
+    its number in the game)"""
     if lv["theme"] not in (0, 1):
         return lv
     b = DECO["b"]

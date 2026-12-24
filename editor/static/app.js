@@ -22,6 +22,7 @@ const GAP = 10, PAD = 10;
 
 const S = {
   info: null, gfx: null, levels: [], campaigns: [],
+  machine: "intellivision",     // the version of the game the pictures and tests are for (or "coco")
   id: null, official: false, model: null, dirty: false,
   undo: [], redo: [], stroke: null,
   tool: { code: "", kind: "pointer" }, phase: 0,
@@ -61,8 +62,24 @@ async function busy(label, fn) {
   b.textContent = label;
   b.hidden = false;
   try { return await fn(); }
-  catch (e) { toast(e.message, "error"); return null; }
+  catch (e) { toast(trMsg(e.message), "error"); return null; }
   finally { b.hidden = true; }
+}
+
+// ---------------------------------------------------------------- the machine
+const isCoco = () => S.machine === "coco";
+function setMachine(m) {
+  const sc = $("#scroller"), at = [sc.scrollLeft / (sc.scrollWidth || 1), sc.scrollTop / (sc.scrollHeight || 1)];
+  S.machine = m;
+  store.set("machine", m);
+  $("#machineSel").value = m;
+  Play.show(!!S.info.webplayer && !isCoco());
+  $("#cResult").hidden = true;
+  if (S.camp) S.camp.status = {};
+  applyLang();                          // (some texts differ, and so does all that is drawn)
+  sc.scrollLeft = at[0] * sc.scrollWidth;
+  sc.scrollTop = at[1] * sc.scrollHeight;
+  if (S.model) scheduleValidate();
 }
 
 // ---------------------------------------------------------------- model helpers
@@ -447,8 +464,9 @@ function trimMap() {
 
 // ---------------------------------------------------------------- geometry
 function geo() {
-  const z = S.zoom, RW = 160 * z, RH = 96 * z;
-  return { z, RW, RH, TW: 16 * z, TH: 32 * z, gw: W() / 10, gh: H() / 3 };
+  // (a tile is 24 x 64 square pixels on the CoCo, 16 x 32 on the Intellivision)
+  const z = S.zoom, TW = (isCoco() ? 12 : 16) * z, TH = 32 * z;
+  return { z, RW: 10 * TW, RH: 3 * TH, TW, TH, gw: W() / 10, gh: H() / 3 };
 }
 function roomXY(gx, gy) {
   const g = geo();
@@ -476,9 +494,16 @@ function nextToRoom(gx, gy) {
 
 // ---------------------------------------------------------------- drawing
 const roomCache = new Map();
+let cocoShown = new Map();      // the CoCo's rooms on show: each stays until the server has drawn its new look
 function roomCanvas(gx, gy) {
   const tiles = roomTiles(gx, gy);
   const opts = { skill: parseInt(M().header.guard || "0", 10) || 0, sorcerer: (M().header.sorcerer || "") === "yes" };
+  if (isCoco()) {
+    const slot = gx + "," + gy;
+    const cv = Coco.room(tiles, roomExists(gx, gy + 1) ? roomTiles(gx, gy + 1)[0] : null, themeIdx(), opts);
+    if (cv) cocoShown.set(slot, cv);
+    return cocoShown.get(slot) || null;
+  }
   const key = themeIdx() + "|" + opts.skill + "|" + opts.sorcerer + "|" + tiles.map(r => r.join("")).join("");
   let cv = roomCache.get(key);
   if (!cv) {
@@ -527,7 +552,11 @@ function draw() {
     for (let gx = -1; gx <= g.gw; gx++) {
       const [x, y] = roomXY(gx, gy);
       if (roomExists(gx, gy)) {
-        ctx.drawImage(roomCanvas(gx, gy), x, y, g.RW, g.RH);
+        const cv = roomCanvas(gx, gy);
+        ctx.imageSmoothingEnabled = isCoco() && g.z % 2 === 1;      // (its lines are half a zoom step high)
+        ctx.imageSmoothingQuality = "high";
+        if (cv) ctx.drawImage(cv, x, y, g.RW, g.RH);
+        else { ctx.fillStyle = "#000"; ctx.fillRect(x, y, g.RW, g.RH); }
       } else if (nextToRoom(gx, gy)) {
         ctx.save();
         ctx.strokeStyle = "rgba(255,255,255,.18)";
@@ -977,6 +1006,7 @@ function buildPalette() {
   selectTool(S.tool.kind, S.tool.code);
 }
 function drawIcons() {
+  S.iconsWait = false;
   const ti = S.model ? themeIdx() : 0;
   const opts = { skill: S.model ? parseInt(M().header.guard || "0", 10) : 0, sorcerer: S.model && M().header.sorcerer === "yes" };
   for (const b of $$(".pbtn")) {
@@ -988,7 +1018,8 @@ function drawIcons() {
     const x = b.querySelector("canvas").getContext("2d");
     // wall patch and window share the per-theme cards: show each in a theme that has it
     const it = code === "w" && b.dataset.kind === "mod" ? 2 : code === "b" && b.dataset.kind === "mod" && ti === 2 ? 0 : ti;
-    x.putImageData(Render.icon(tok, it, opts), 0, 0);
+    if (!isCoco()) x.putImageData(Render.icon(tok, it, opts), 0, 0);
+    else if (!Coco.icon(x, tok, it, opts)) S.iconsWait = true;
   }
   updateMapCursor();
 }
@@ -1119,9 +1150,10 @@ function updateStats() {
   }
   const L = S.info.limits;
   const pill = (label, a, b) => `<span class="stat ${a > b ? "over" : ""}">${label} <b>${a}</b>/${b}</span>`;
+  const size = v && v.stats && (isCoco() ? v.stats.pack_bytes : v.stats.rom_words);
   $("#stats").innerHTML = pill(tr("stat.rooms"), n, L.rooms) + pill(tr("stat.objects"), objs, L.objects) +
     pill(tr("stat.gates"), gates, L.gates) + `<span class="stat">${tr("stat.guards")} <b>${guards}</b></span>` +
-    (v && v.stats ? `<span class="stat">ROM <b>${v.stats.rom_words}</b> ${tr("stat.words")}</span>` : "");
+    (size ? `<span class="stat">${isCoco() ? "CoCo" : "ROM"} <b>${size}</b> ${tr("stat.words")}</span>` : "");
 }
 
 // ---------------------------------------------------------------- validation
@@ -1134,7 +1166,7 @@ function scheduleValidate() {
 async function validateNow() {
   const seq = ++S.valSeq;
   let res;
-  try { res = await api("/api/validate", { model: M() }); }
+  try { res = await api("/api/validate", { model: M(), machine: S.machine }); }
   catch (e) { res = { valid: false, error: e.message, items: [{ sev: "error", text: e.message, cells: [], sub: [] }] }; }
   if (seq !== S.valSeq) return;
   S.val = res;
@@ -1219,6 +1251,7 @@ function setModel(m, id, official) {
   S.model = { header: m.header, order: m.order || [], notes: m.notes || [], rows: m.rows };
   S.id = id; S.official = !!official; S.dirty = false;
   S.undo = []; S.redo = []; S.val = null; S.sel = -1; S.cursor = null;
+  cocoShown = new Map();
   $("#valList").innerHTML = "";
   $("#valFacts").textContent = "";
   if (id) store.set("level", id);
@@ -1279,7 +1312,7 @@ async function deleteLevel() {
 
 // ---------------------------------------------------------------- test / emulator
 function showBuildErrors(r) {
-  const errs = (r.errors || []).join("\n\n");
+  const errs = (r.errors || []).map(trMsg).join("\n\n");
   $("#dlgMsgTitle").textContent = tr("build.failed");
   $("#dlgMsgBody").innerHTML = "";
   const pre = document.createElement("pre");
@@ -1288,10 +1321,10 @@ function showBuildErrors(r) {
   $("#dlgMsg").showModal();
 }
 async function testLevel(start, where) {
-  if (where) { S.testWhere = where; store.set("testWhere", where); }
+  if (where && !isCoco()) { S.testWhere = where; store.set("testWhere", where); }
   if (S.val && !S.val.valid && !S.val.error && !confirm(tr("confirm.invalidTest"))) return;
-  if (S.testWhere === "page" && S.info.webplayer) return Play.level(start);
-  const body = { id: S.id, model: M(), run: true };
+  if (S.testWhere === "page" && S.info.webplayer && !isCoco()) return Play.level(start);
+  const body = { id: S.id, model: M(), run: true, machine: S.machine };
   if (start) body.start = start;
   const r = await busy(tr("busy.building"), () => api("/api/test", body));
   if (!r) return;
@@ -1299,7 +1332,7 @@ async function testLevel(start, where) {
   toast(tr("msg.running"), "ok");
 }
 async function snapshotAt(h) {
-  const body = { id: S.id, model: M(), start: [h.R, h.C, 0], script: "wait 2\nshot" };
+  const body = { id: S.id, model: M(), start: [h.R, h.C, 0], machine: S.machine };
   const r = await busy(tr("busy.snapshot"), () => api("/api/snapshot", body));
   if (!r) return;
   if (!r.ok) { showBuildErrors(r); return; }
@@ -1384,7 +1417,7 @@ async function checkCampaign() {
     for (let i = 0; i < c.levels.length; i++) {
       const lid = c.levels[i];
       let ok = false;
-      try { ok = (await api("/api/validate", { id: lid, num: i + 1 })).valid; }
+      try { ok = (await api("/api/validate", { id: lid, num: i + 1, machine: S.machine })).valid; }
       catch (e) { ok = false; }
       c.status[lid] = ok;
       renderCampaign();
@@ -1396,17 +1429,17 @@ async function checkCampaign() {
 async function buildCampaign(run) {
   const c = S.camp;
   if (c.dirty) { toast(tr("camp.saveFirst"), "error"); return; }
-  const r = await busy(tr("busy.building"), () => api("/api/campaign/build", { id: c.id, run }));
+  const r = await busy(tr("busy.building"), () => api("/api/campaign/build", { id: c.id, run, machine: S.machine }));
   if (!r) return;
   if (!r.ok) { showBuildErrors(r); return; }
   const u = r.usage;
   const el = $("#cResult");
   el.hidden = false;
-  const seg = u.segments[2];
+  const seg = isCoco() ? { used: u.levels_bytes, size: u.levels_bytes + u.data_free } : u.segments[2];
   const pct = Math.round(100 * seg.used / seg.size);
   el.innerHTML = `<div>${tr("camp.romOk")}</div><code class="path"></code>
     <div class="meter" role="meter" aria-valuemin="0" aria-valuemax="${seg.size}" aria-valuenow="${seg.used}" aria-label="${tr("camp.space")}"><i style="width:${pct}%"></i></div>
-    <div class="small">${tr("camp.usage", u.levels_words, u.data_free)}</div>
+    <div class="small">${tr("camp.usage", isCoco() ? u.levels_bytes : u.levels_words, u.data_free)}</div>
     <button id="cOpen">${tr("camp.openFolder")}</button>`;
   el.querySelector(".path").textContent = r.rom;
   $("#cOpen").addEventListener("click", () => api("/api/open-folder", { what: "build" }).catch(e => toast(e.message, "error")));
@@ -1465,7 +1498,7 @@ function applyLang() {
   }
   for (const el of $$("[data-i18n-ph]")) el.placeholder = tr(el.dataset.i18nPh);
   $("#btnLang").textContent = S.lang === "pt" ? "EN" : "PT";
-  if (S.info) { buildPalette(); fillLevelSelect(); fillCampaign(); if (S.val) showValidation(); updateStats(); updateTitle(); draw(); }
+  if (S.info && S.model) { buildPalette(); fillLevelSelect(); if (S.camp && S.camp.dirty) renderCampaign(); else fillCampaign(); if (S.val) showValidation(); updateStats(); updateTitle(); draw(); }
 }
 
 // ---------------------------------------------------------------- start
@@ -1481,6 +1514,14 @@ async function main() {
     return;
   }
   Render.init(S.gfx);
+  if (S.info.coco) {
+    Coco.init(S.gfx.coco.tv, () => { if (S.iconsWait) drawIcons(); if (isCoco()) draw(); }, e => toast(e.message, "error"));
+    if (store.get("machine", "") === "coco") S.machine = "coco";
+    $("#machineGroup").hidden = false;
+    $("#machineSel").value = S.machine;
+    $("#machineSel").addEventListener("change", e => setMachine(e.target.value));
+    applyLang();
+  }
   buildPalette();
   bindMap(); bindLevelForm(); bindCampaign();
   // toolbar
@@ -1494,6 +1535,7 @@ async function main() {
   // in-page player (jzIntv as WebAssembly, static/play/) when it is built
   S.testWhere = store.get("testWhere", S.info.tools.jzintv.found || !S.info.webplayer ? "window" : "page");
   Play.init(!!S.info.webplayer);
+  Play.show(!!S.info.webplayer && !isCoco());
   $("#btnPlay").addEventListener("click", () => testLevel(null, "page"));
   $("#cPlayHere").addEventListener("click", () => Play.campaign());
   $("#btnHelp").addEventListener("click", showHelp);

@@ -19,14 +19,14 @@ dynrecs equ     ROOMRAM         ; (30 * 3 + 1)
 ; its flames and potions: screen offset (2; $FF ends), first card, tile (a
 ; potion's: drawn while it is there; bit 7: a flame) + AR_WALL
 AR_SIZE equ     4
-AR_MAX  equ     16
+AR_MAX  equ     30
 AR_WALL equ     $40             ; right of a wall
-animrecs equ    ROOMRAM+92      ; (AR_MAX * AR_SIZE + 1)
+animrecs equ    dynrecs+91      ; (AR_MAX * AR_SIZE + 1)
 ; areas to copy from CLEAN: screen offset (2), bytes, lines, buffers left
 NDIRTY  equ     14
 DT_SIZE equ     5
-dirty   equ     ROOMRAM+158     ; (NDIRTY * DT_SIZE)
-SLAB_PAT equ    ROOMRAM+230     ; the falling slab, 3 bytes a line (SLAB_N)
+dirty   equ     animrecs+AR_MAX*AR_SIZE+1       ; (NDIRTY * DT_SIZE)
+SLAB_PAT equ    dirty+NDIRTY*DT_SIZE    ; the falling slab, 3 bytes a line (SLAB_N)
 
 ; scratch
 rc_idx  equ     tmp             ; tile index
@@ -259,7 +259,15 @@ dirty_add
         leax    DT_SIZE,x
         cmpx    #dirty+NDIRTY*DT_SIZE
         blo     3b
-        rts                     ; (full: does not happen in one room)
+        ldx     #dirty          ; full: the whole screen instead
+4       clr     4,x
+        leax    DT_SIZE,x
+        cmpx    #dirty+NDIRTY*DT_SIZE
+        blo     4b
+        ldd     #0
+        std     dofs
+        ldy     #32*256+192
+        ldx     #dirty
 5       ldd     dofs
         std     ,x
         sty     2,x

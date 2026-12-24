@@ -52,6 +52,7 @@ def api_get(path, q):
     if path == "/api/info":
         return dict(tiles=core.TILES, mods=core.MODS, themes=core.THEMES,
                     limits=dict(rooms=core.MAX_ROOMS, objects=core.MAX_OBJS, gates=core.MAX_GATES),
+                    coco=core.has_coco(),
                     tools=core.tools_status(), reference=core.reference_text(),
                     webplayer=web_player_built())
     if path == "/api/gfx":
@@ -72,6 +73,9 @@ def _start(body):
 
 
 def api_post(path, body):
+    machine = body.get("machine", core.INTV)
+    if path == "/api/coco/rooms":
+        return dict(rooms=[core.b64(b) for b in core.coco_rooms(body["rooms"])])
     if path == "/api/level/save":
         model = body["model"]
         lid = body.get("id") or core.new_level_id(model.get("header", {}).get("name", "level"))
@@ -88,21 +92,23 @@ def api_post(path, body):
         return dict(levels=core.list_levels())
     if path == "/api/validate":
         if body.get("model") is None:
-            return core.validate(level=body["id"], num=int(body.get("num", 1)))
-        return core.validate(model=body["model"], num=int(body.get("num", 1)))
+            return core.validate(level=body["id"], num=int(body.get("num", 1)), machine=machine)
+        return core.validate(model=body["model"], num=int(body.get("num", 1)), machine=machine)
     if path == "/api/test":
         r = core.build([dict(id=body.get("id"), model=body["model"])], name="test", test=True,
-                       start=_start(body))
+                       start=_start(body), machine=machine)
         r["build"] = "test"
         if r["ok"] and body.get("run", True):
-            r["run"] = core.run_rom(r["rom"])
+            r["run"] = core.run_rom(r["rom"], machine)
         return r
     if path == "/api/snapshot":
         r = core.build([dict(id=body.get("id"), model=body["model"])], name="snapshot", test=True,
-                       start=_start(body))
+                       start=_start(body), machine=machine)
         if not r["ok"]:
             return r
-        p = core.playtest(r["dir"], body.get("script", "wait 2\nshot"))
+        # (on the CoCo without the time left, which shows over the room's top)
+        look = "wait 1\npoke msgtmr 1\nwait 3\nshot" if core.is_coco(machine) else "wait 2\nshot"
+        p = core.playtest(r["dir"], body.get("script", look), machine=machine)
         return dict(ok=True, shots=[core.b64(s) for s in p["shots"]])
     if path == "/api/campaign/save":
         cid = core.save_campaign(body.get("id"), body.get("name") or "My campaign", body["levels"])
@@ -111,10 +117,11 @@ def api_post(path, body):
         core.delete_campaign(body["id"])
         return dict(campaigns=core.list_campaigns())
     if path == "/api/campaign/build":
-        r = core.build_campaign(body["id"])
-        r["build"] = os.path.basename(r["dir"])
+        r = core.build_campaign(body["id"], machine)
+        if r["ok"]:
+            r["build"] = os.path.basename(r["dir"])
         if r["ok"] and body.get("run"):
-            r["run"] = core.run_rom(r["rom"])
+            r["run"] = core.run_rom(r["rom"], machine)
         return r
     if path == "/api/open-folder":
         what = body.get("what")
@@ -224,7 +231,7 @@ def main():
     url = "http://127.0.0.1:%d/" % PORT
     print("1001 Nights level editor: %s   (Ctrl+C to stop)" % url)
     for k, v in core.tools_status().items():
-        if not v["found"]:
+        if not v["found"] and v["machine"] == core.INTV:     # (the CoCo's: when it is chosen)
             print("  warning: %s not found at %s -- set it in editor/config.json" % (k, v["path"]))
     if not a.no_browser:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()
